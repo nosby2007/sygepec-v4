@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
 import PublicGallery from "@/components/PublicGallery";
 import { Empty } from "@/components/ui";
-import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
+import { businessIndustry, publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
+import { categoriesOf, cityName, citySlug, openingHours, schemaTypeOf } from "@/lib/find";
 import { publicFeedback } from "@/lib/business-growth";
 import { listPortfolio } from "@/lib/portfolio";
 import { addressLine, mediaUrl, money, weeklySummary } from "@/lib/business-display";
@@ -18,8 +19,12 @@ export async function generateMetadata({ params }) {
   // The cover, or else the newest photo of their work, for link previews.
   const firstPhoto = profile.coverPath ? null : (await listPortfolio(profile.businessId))[0];
   const shareImage = profile.coverPath ? mediaUrl(profile.coverPath) : firstPhoto ? mediaUrl(firstPhoto.path) : null;
+  // "Name: Box braids in Perry, GA" when the category and town are known.
+  const category = categoriesOf({ ...profile, industry: await businessIndustry(profile.businessId) })[0];
+  const where = cityName(profile);
+  const title = category ? `${profile.name}: ${category.label}${where ? ` in ${where}` : ""}` : profile.name;
   return {
-    title: profile.name,
+    title,
     description,
     alternates: { canonical: `/business/${profile.slug}` },
     openGraph: { title: profile.name, description, url: `/business/${profile.slug}`, type: "website", ...(shareImage ? { images: [shareImage] } : {}) },
@@ -35,16 +40,33 @@ export default async function BusinessProfilePage({ params }) {
   const address = addressLine(profile);
   const bookHref = `/business/${profile.slug}/book`;
   // Structured data built only from what the owner entered; no ratings or claims added.
+  const listed = { ...profile, industry: await businessIndustry(profile.businessId) };
+  const categories = categoriesOf(listed);
+  const town = profile.city ? { slug: citySlug(profile.city, profile.state), name: cityName(profile) } : null;
+  const hoursLd = openingHours(profile.booking?.weekly);
+  const website = /^https?:\/\//i.test(profile.website || "") ? profile.website : null;
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "LocalBusiness",
+    "@type": schemaTypeOf(listed),
     name: profile.name,
     url: new URL(`/business/${profile.slug}`, SITE).toString(),
     ...(profile.description ? { description: profile.description } : {}),
     ...(profile.phone ? { telephone: profile.phone } : {}),
     ...(profile.email ? { email: profile.email } : {}),
     ...(photos.length ? { image: photos.slice(0, 10).map((ph) => new URL(mediaUrl(ph.path), SITE).toString()) } : {}),
-    ...(address ? { address: { "@type": "PostalAddress", streetAddress: profile.address, addressLocality: profile.city, addressRegion: profile.state, postalCode: profile.zip } } : {}),
+    ...(address ? { address: { "@type": "PostalAddress", streetAddress: profile.address, addressLocality: profile.city, addressRegion: profile.state, postalCode: profile.zip, addressCountry: "US" } } : {}),
+    ...(profile.logoPath ? { logo: new URL(mediaUrl(profile.logoPath), SITE).toString() } : {}),
+    ...(town ? { areaServed: { "@type": "City", name: town.name } } : {}),
+    ...(hoursLd.length ? { openingHoursSpecification: hoursLd } : {}),
+    ...(website ? { sameAs: [website] } : {}),
+    // Online booking, so search engines can show that this business takes reservations.
+    ...(profile.publicBooking && services.length ? {
+      potentialAction: {
+        "@type": "ReserveAction",
+        target: { "@type": "EntryPoint", urlTemplate: new URL(bookHref, SITE).toString(), actionPlatform: ["https://schema.org/DesktopWebPlatform", "https://schema.org/MobileWebPlatform"] },
+        result: { "@type": "Reservation", name: `Appointment with ${profile.name}` },
+      },
+    } : {}),
   };
 
   return (
@@ -145,6 +167,16 @@ export default async function BusinessProfilePage({ params }) {
             </div>
           </aside>
         </div>
+        {categories.length > 0 && (
+          <nav aria-label="Listed in" className="row" style={{ marginTop: 32, flexWrap: "wrap", gap: 10 }}>
+            <span className="small muted">Listed in</span>
+            {categories.map((c) => (
+              <Link key={c.slug} href={town ? `/find/${c.slug}/${town.slug}` : `/find/${c.slug}`} className="btn btn-ghost btn-sm">
+                <Icon name="search" size={14} /> {c.label}{town ? ` in ${town.name}` : ""}
+              </Link>
+            ))}
+          </nav>
+        )}
       </section>
     </main>
   );

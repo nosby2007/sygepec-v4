@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { getEntitlement } from "@/lib/entitlements";
+import { serviceToken } from "@/lib/service-identity";
 import { allows } from "@/lib/plans";
 import crypto from "node:crypto";
 import {
@@ -244,13 +246,37 @@ export async function updateService(session, rawId, input, { imagePath } = {}) {
 // ---- Public reads (no token: only what the rules make public) -------------------
 
 // The public directory: only PUBLISHED profiles are listable, and only public fields leave here.
-export async function publishedBusinesses() {
+// The industry each business chose at sign-up, read with the server identity
+// (bizRegistrations is server-only). Only this one field leaves the server. Without
+// the server identity every industry is unknown and listings still work by keywords.
+async function industries(ids) {
+  const token = await serviceToken().catch(() => null);
+  if (!token) return new Map();
+  const rows = await Promise.all(ids.map((id) => getDocument(`bizRegistrations/${id}`, token).then((r) => [id, r?.industry || null]).catch(() => [id, null])));
+  return new Map(rows);
+}
+
+// Every business that may appear in public lists: published, and on a plan that
+// includes the public page. A business without it would be listed but its page would
+// answer "not found". Read once per request, however many parts of the page ask.
+export const publishedBusinesses = cache(async () => {
   const rows = await queryCollection("bizProfiles", null, {
     filters: [["status", "EQUAL", "PUBLISHED"], ["tenantId", "EQUAL", TAX_TENANT]], limit: 500,
   }).catch(() => []);
-  return rows
-    .map(({ id, name, slug, tagline, city, state, logoPath, coverPath, publicBooking }) => ({ businessId: id, name, slug, tagline: tagline || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true }))
+  const allowed = await Promise.all(rows.map(async (r) => allows(await getEntitlement(r.id), "PUBLIC_PAGE")));
+  const listed = rows.filter((_, i) => allowed[i]);
+  const industryOf = await industries(listed.map((r) => r.id));
+  return listed
+    .map(({ id, name, slug, tagline, description, city, state, logoPath, coverPath, publicBooking }) => ({
+      businessId: id, name, slug, tagline: tagline || "", description: description || "", city: city || "", state: state || "",
+      industry: industryOf.get(id) || null, logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
+});
+
+// The industry of one business, for its public page.
+export async function businessIndustry(businessId) {
+  return (await industries([businessId])).get(businessId) || null;
 }
 
 export async function resolveBusiness(slugInput) {

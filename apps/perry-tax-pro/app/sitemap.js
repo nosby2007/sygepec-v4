@@ -1,4 +1,5 @@
 import { publishedBusinesses } from "@/lib/business-booking";
+import { findPaths } from "@/lib/find";
 import { mediaUrl } from "@/lib/business-display";
 import { publicEntries } from "@/lib/cms";
 import { SOFTWARE_SERVICES } from "@/lib/software-services";
@@ -40,6 +41,8 @@ export default async function sitemap() {
     ...pages.filter((p) => p.slug !== "contact").map((p) => ({ url: url(`/${p.slug}`), lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.6, images: entryImages(p, "/photos/consult.jpg") })),
     ...services.map((s) => ({ url: url(`/services/${s.slug}`), lastModified: s.updatedAt, changeFrequency: "monthly", priority: 0.8, images: entryImages(s, "/photos/family.jpg") })),
     ...posts.map((p) => ({ url: url(`/blog/${p.slug}`), lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.7, images: entryImages(p, "/photos/paperwork.jpg") })),
+    // Local service pages (/find/<service> and /find/<service>/<town>), only those with providers.
+    ...findPaths(businesses).map((path) => ({ url: url(path), changeFrequency: "weekly", priority: path.split("/").length > 3 ? 0.8 : 0.7 })),
     ...businesses.map((b) => ({ url: url(`/business/${b.slug}`), changeFrequency: "weekly", priority: 0.7, images: image(b.coverPath ? mediaUrl(b.coverPath) : "/photos/owner.jpg") })),
   ];
 }

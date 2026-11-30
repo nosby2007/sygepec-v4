@@ -1,34 +1,34 @@
-import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import { notFound } from "next/navigation";
+import { BusinessCard } from "@/components/FindListing";
 import { publishedBusinesses } from "@/lib/business-booking";
-import { mediaUrl } from "@/lib/business-display";
+import { buildDirectory, searchBusinesses } from "@/lib/find";
 import { SERVICE_CATEGORIES } from "@/lib/platform";
 
-export const metadata = {
-  title: { absolute: "Find your service | InnovaCare Software" },
-  description: "Search local providers for travel, braids, doctors, wound care, lawn mowing and more, and book online.",
-  alternates: { canonical: "/find" },
-};
+// Search results (?q=) are not indexed: the local service pages (/find/<service>/<town>)
+// are the pages meant for search engines.
+export async function generateMetadata({ searchParams }) {
+  const q = String((await searchParams)?.q || "").trim();
+  return {
+    title: { absolute: "Find your service | InnovaCare Software" },
+    description: "Search local providers for braids, auto repair, home care, cleaning, lawn care and more, and book online.",
+    alternates: { canonical: "/find" },
+    ...(q ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 export const dynamic = "force-dynamic";
 
-// Every word typed must appear in the business's name, tagline or town. Words are cut
-// to their root, so "braids" finds "Braiding" and "doctors" finds "doctor".
-const root = (w) => (w.length > 5 ? w.replace(/(ing|es|s)$/, "") : w.replace(/s$/, ""));
-const matches = (b, words) => {
-  const text = `${b.name} ${b.tagline} ${b.city} ${b.state}`.toLowerCase();
-  return words.every((w) => text.includes(root(w)));
-};
-
 export default async function FindPage({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const all = await publishedBusinesses();
   // Hidden until the first provider is published, so visitors never land on an empty list.
   if (all.length === 0) notFound();
-  const shown = words.length ? all.filter((b) => matches(b, words)) : all;
+  const shown = searchBusinesses(all, q);
+  // Crawlable links to the local service pages that exist; the search chips only
+  // while no business is in a category yet.
+  const directory = buildDirectory(all);
   return (
     <main>
       <section className="plat-hero plat-hero-sm">
@@ -43,13 +43,24 @@ export default async function FindPage({ searchParams }) {
         </div>
       </section>
       <section className="section container">
-        <div className="plat-chips" aria-label="Popular services">
-          {SERVICE_CATEGORIES.map((c) => (
-            <Link key={c.q} href={`/find?q=${encodeURIComponent(c.q)}`} className={`plat-chip${q.toLowerCase() === c.q ? " on" : ""}`}>
-              <Icon name={c.icon} size={16} /> {c.label}
-            </Link>
-          ))}
-        </div>
+        {directory.length > 0 ? (
+          <nav aria-label="Browse by service" style={{ marginBottom: 32 }}>
+            <h2>Browse by service</h2>
+            <div className="plat-chips">
+              {directory.map((c) => (
+                <Link key={c.slug} href={`/find/${c.slug}`} className="plat-chip"><Icon name={c.icon} size={16} /> {c.label} ({c.businesses.length})</Link>
+              ))}
+            </div>
+          </nav>
+        ) : (
+          <div className="plat-chips" aria-label="Popular services">
+            {SERVICE_CATEGORIES.map((c) => (
+              <Link key={c.q} href={`/find?q=${encodeURIComponent(c.q)}`} className={`plat-chip${q.toLowerCase() === c.q ? " on" : ""}`}>
+                <Icon name={c.icon} size={16} /> {c.label}
+              </Link>
+            ))}
+          </div>
+        )}
         <div className="row between plat-results-head">
           <h2>{q ? <>Results for “{q}”</> : "All providers"}</h2>
           {q && <Link href="/find" className="small">Clear search</Link>}
@@ -62,16 +73,7 @@ export default async function FindPage({ searchParams }) {
           </div>
         ) : (
           <div className="grid-3">
-            {shown.map((b) => (
-              <Link key={b.businessId} href={`/business/${b.slug}`} className="card card-hover stack-sm" style={{ color: "inherit" }}>
-                <div className="row nowrap">
-                  {b.logoPath ? <Image unoptimized src={mediaUrl(b.logoPath)} alt="" width={48} height={48} className="biz-thumb" style={{ width: 48, height: 48 }} /> : <span className="biz-logo biz-logo-text" style={{ width: 48, height: 48, fontSize: "1.3rem" }}>{b.name[0]}</span>}
-                  <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>{(b.city || b.state) && <span className="small muted">{[b.city, b.state].filter(Boolean).join(", ")}</span>}</div>
-                </div>
-                {b.tagline && <p className="small" style={{ margin: 0 }}>{b.tagline}</p>}
-                {b.publicBooking && <span className="pill info" style={{ alignSelf: "flex-start" }}><Icon name="calendar" size={12} /> Online booking</span>}
-              </Link>
-            ))}
+            {shown.map((b) => <BusinessCard key={b.businessId} b={b} />)}
           </div>
         )}
       </section>
