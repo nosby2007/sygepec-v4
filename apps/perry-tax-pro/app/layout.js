@@ -38,6 +38,31 @@ export const metadata = {
   },
 };
 
+// Organization + WebSite structured data: lets Google show the InnovaCare Software name
+// and logo. Add official social profile URLs to SAME_AS when they exist.
+const SAME_AS = [];
+const ORGANIZATION_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE}/#organization`,
+      name: "InnovaCare Software",
+      url: SITE,
+      logo: { "@type": "ImageObject", url: `${SITE}/brand/innovacare-software-logo-512.png`, width: 512, height: 512 },
+      image: `${SITE}/brand/innovacare-software-logo-512.png`,
+      ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE}/#website`,
+      url: SITE,
+      name: "InnovaCare Software",
+      publisher: { "@id": `${SITE}/#organization` },
+    },
+  ],
+}).replace(/</g, "\\u003c");
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${outfit.variable} ${inter.variable}`}>
@@ -49,7 +74,10 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORGANIZATION_JSON_LD }} />
+        {children}
+      </body>
     </html>
   );
 }
