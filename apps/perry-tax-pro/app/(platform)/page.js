@@ -9,6 +9,13 @@ export const metadata = {
   description: "InnovaCare Software brings together InnovaTax, InnovaCare Training, compliance tools, electronic health records and a search for local services.",
   alternates: { canonical: "/" },
   openGraph: { images: [{ url: "/photos/software/hero.jpg", alt: "InnovaCare Software digital platform" }] },
+  // Without this the home page inherited the InnovaCare Tax twitter card from the root layout.
+  twitter: {
+    card: "summary_large_image",
+    title: "InnovaCare Software | Tax, training, compliance, EHR and services",
+    description: "InnovaCare Software brings together InnovaTax, InnovaCare Training, compliance tools, electronic health records and a search for local services.",
+    images: ["/photos/software/hero.jpg"],
+  },
 };
 
 export const dynamic = "force-dynamic";
