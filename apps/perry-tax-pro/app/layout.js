@@ -1,5 +1,6 @@
 import { Outfit, Inter } from "next/font/google";
 import "./globals.css";
+import { TAX_KEYWORDS } from "@/lib/tax-seo";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", weight: ["400", "500", "600", "700", "800"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -11,14 +12,14 @@ export const metadata = {
   title: { default: "InnovaCare Tax | Modern Tax Preparation", template: "%s | InnovaCare Tax" },
   description: DESCRIPTION,
   applicationName: "InnovaCare Tax",
-  alternates: { canonical: "/" },
-  keywords: ["tax preparation", "federal tax return", "state tax return", "small business taxes", "self-employed taxes", "tax preparer"],
+  // No canonical here: every page that set none inherited "/" and was treated as a copy
+  // of the home page. Each indexable page declares its own.
+  keywords: TAX_KEYWORDS,
   authors: [{ name: "InnovaCare Software", url: "/" }],
   creator: "InnovaCare Software",
   publisher: "InnovaCare Software",
   openGraph: {
     type: "website",
-    url: "/",
     siteName: "InnovaCare Software",
     title: "InnovaCare Tax | Modern Tax Preparation",
     description: DESCRIPTION,
@@ -51,6 +52,8 @@ const ORGANIZATION_JSON_LD = JSON.stringify({
       url: SITE,
       logo: { "@type": "ImageObject", url: `${SITE}/brand/innovacare-software-logo-512.png`, width: 512, height: 512 },
       image: `${SITE}/brand/innovacare-software-logo-512.png`,
+      // The tax practice (AccountingService, described in full on /tax).
+      subOrganization: { "@id": `${SITE}/tax#business` },
       ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
     },
     {

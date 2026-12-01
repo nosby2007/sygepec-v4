@@ -2,8 +2,30 @@ import Link from "next/link";
 import Image from "next/image";
 import Icon from "@/components/Icon";
 import { getSiteSettings } from "@/lib/cms";
+import { TAX_DESCRIPTION, TAX_FAQ, TAX_KEYWORDS, TAX_TITLE, jsonLdScript, taxJsonLd } from "@/lib/tax-seo";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
+// The tax home has its own canonical: without it the page inherited "/" and Google
+// treated it as a copy of the platform home.
+export const metadata = {
+  title: { absolute: TAX_TITLE },
+  description: TAX_DESCRIPTION,
+  keywords: TAX_KEYWORDS,
+  alternates: { canonical: "/tax" },
+  openGraph: {
+    type: "website",
+    url: "/tax",
+    siteName: "InnovaCare Tax Services",
+    title: "Tax Preparation in Perry, GA & Online | InnovaCare Tax",
+    description: TAX_DESCRIPTION,
+    images: [{ url: "/photos/consult.jpg", alt: "A tax preparer reviewing a return with a client" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tax Preparation in Perry, GA & Online | InnovaCare Tax",
+    description: TAX_DESCRIPTION,
+    images: ["/photos/consult.jpg"],
+  },
+};
 
 // Photos are free-licence Unsplash images stored under /public/photos (see docs/PHOTOS.md).
 // Replace them with photos of the real office and team when available.
@@ -35,16 +57,6 @@ const bring = [
 
 export default async function Home() {
   const site = await getSiteSettings().catch(() => ({}));
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": ["Organization", "ProfessionalService"],
-    name: "InnovaCare Tax",
-    url: SITE,
-    image: new URL("/photos/consult.jpg", SITE).toString(),
-    description: "Individual, self-employed and small business tax preparation with a secure client portal.",
-    ...(site.phone ? { telephone: site.phone } : {}),
-    ...(site.email ? { email: site.email } : {}),
-  };
   const contact = [
     site.phone && { label: "Call us", value: site.phone, href: `tel:${site.phone.replace(/[^\d+]/g, "")}` },
     site.email && { label: "Email", value: site.email, href: `mailto:${site.email}` },
@@ -54,14 +66,14 @@ export default async function Home() {
 
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(taxJsonLd()) }} />
       <section className="pub-hero">
         <Image src="/photos/consult.jpg" alt="A tax preparer going over a return with a client at a table" fill priority sizes="100vw" style={{ objectFit: "cover", objectPosition: "70% 40%" }} />
         <div className="container">
           <div className="copy">
-            <span className="eyebrow">InnovaCare Tax Services</span>
-            <h1>Tax preparation you can sit down and talk through.</h1>
-            <p>Personal returns, self-employed income and small-business books, prepared by a person you can reach, with a secure portal for your documents.</p>
+            <span className="eyebrow">InnovaCare Tax Services · Perry, Georgia</span>
+            <h1>Tax preparation in Perry, GA you can sit down and talk through.</h1>
+            <p>Personal returns, self-employed income and small-business taxes for Perry, Warner Robins and Middle Georgia, prepared by a person you can reach, with federal and Georgia e-file and a secure portal for your documents.</p>
             <div className="actions">
               <Link id="hero-book" href="/book" className="btn btn-primary btn-lg">Book an appointment</Link>
               <Link id="hero-start" href="/register" className="btn btn-light btn-lg">Start my return online</Link>
@@ -181,6 +193,23 @@ export default async function Home() {
             <li><Icon name="check" size={18} />Planning sessions to lower next year&apos;s bill</li>
           </ul>
           <Link href="/contact" className="pub-link">Ask us about a notice <Icon name="arrow" size={16} /></Link>
+        </div>
+      </section>
+
+      <section id="faq" className="pub-section">
+        <div className="container">
+          <div className="pub-head">
+            <span className="eyebrow">Questions</span>
+            <h2>Tax preparation questions we hear most.</h2>
+          </div>
+          <div className="stack-sm" style={{ maxWidth: 860 }}>
+            {TAX_FAQ.map((f) => (
+              <details key={f.q} className="card">
+                <summary style={{ cursor: "pointer" }}><h3 style={{ display: "inline", fontSize: "1.05rem" }}>{f.q}</h3></summary>
+                <p style={{ margin: "10px 0 0" }}>{f.a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 

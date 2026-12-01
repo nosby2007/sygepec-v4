@@ -4,18 +4,17 @@ import Icon from "@/components/Icon";
 import ProductCard from "./ProductCard";
 import { visibleProducts } from "@/lib/platform-visibility";
 
+// Tax leads the home page title and description: it is what most visitors search for.
+// Brand first, so it does not compete with /tax for the same search.
+const HOME_TITLE = "InnovaCare Tax & Software | Tax Preparation in Perry, GA & Online";
+const HOME_DESCRIPTION = "InnovaCare prepares individual, family, self-employed and small business tax returns in Perry, Georgia and online, with federal and Georgia e-file and a secure portal. Also: training, compliance and software for care organizations.";
+
 export const metadata = {
-  title: { absolute: "InnovaCare Software | Tax, training, compliance, EHR and services" },
-  description: "InnovaCare Software brings together InnovaTax, InnovaCare Training, compliance tools, electronic health records and a search for local services.",
+  title: { absolute: HOME_TITLE },
+  description: HOME_DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: { images: [{ url: "/photos/software/hero.jpg", alt: "InnovaCare Software digital platform" }] },
-  // Without this the home page inherited the InnovaCare Tax twitter card from the root layout.
-  twitter: {
-    card: "summary_large_image",
-    title: "InnovaCare Software | Tax, training, compliance, EHR and services",
-    description: "InnovaCare Software brings together InnovaTax, InnovaCare Training, compliance tools, electronic health records and a search for local services.",
-    images: ["/photos/software/hero.jpg"],
-  },
+  openGraph: { url: "/", title: HOME_TITLE, description: HOME_DESCRIPTION, images: [{ url: "/photos/consult.jpg", alt: "A tax preparer reviewing a return with a client" }] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: HOME_DESCRIPTION, images: ["/photos/consult.jpg"] },
 };
 
 export const dynamic = "force-dynamic";
