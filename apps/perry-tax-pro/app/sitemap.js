@@ -18,7 +18,7 @@ export default async function sitemap() {
   ]);
   const fixed = [
     { path: "/", changeFrequency: "weekly", priority: 1, images: image("/photos/consult.jpg") },
-    { path: "/tax", changeFrequency: "monthly", priority: 0.9, images: image("/photos/family.jpg") },
+    { path: "/tax", changeFrequency: "weekly", priority: 1, images: image("/photos/consult.jpg") },
     { path: "/training", changeFrequency: "monthly", priority: 0.7, images: image("/photos/paperwork.jpg") },
     { path: "/compliance", changeFrequency: "monthly", priority: 0.7, images: image("/photos/paperwork.jpg") },
     { path: "/software", changeFrequency: "monthly", priority: 0.8, images: image("/photos/consult.jpg") },
