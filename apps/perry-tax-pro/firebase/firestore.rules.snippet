@@ -427,7 +427,8 @@ match /taxBusinessCustomers/{customerId} {
    && request.resource.data.ownerUid == resource.data.ownerUid
    && request.resource.data.tenantId == resource.data.tenantId
    && request.resource.data.createdAt == resource.data.createdAt
-   && request.resource.data.keys().hasOnly(['tenantId','ownerUid','name','phone','email','notes','createdAt','stage','tags','followUpAt','marketingConsent','consentAt','consentSource','source','updatedAt'])
+   && request.resource.data.keys().hasOnly(['tenantId','ownerUid','name','phone','email','notes','createdAt','stage','tags','followUpAt','marketingConsent','consentAt','consentSource','source','updatedAt','rebookNudgeAt'])
+   && request.resource.data.get('rebookNudgeAt', null) == resource.data.get('rebookNudgeAt', null)
    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
    && request.resource.data.email is string && request.resource.data.email.size() <= 254
    && request.resource.data.notes is string && request.resource.data.notes.size() <= 500
@@ -769,7 +770,8 @@ function bizBookingFields(d) {
   return d.keys().hasOnly([
       'tenantId', 'businessId', 'serviceId', 'serviceName', 'priceCents', 'durationMinutes', 'staffId', 'staffName',
       'startMs', 'scheduledAt', 'timeZone', 'status', 'source', 'guestUid', 'customerName', 'customerEmail',
-      'customerPhone', 'notes', 'slotIds', 'rescheduleCount', 'cancelledBy', 'cancelReason', 'createdAt', 'updatedAt', 'reminderSentAt'
+      'customerPhone', 'notes', 'slotIds', 'rescheduleCount', 'cancelledBy', 'cancelReason', 'createdAt', 'updatedAt', 'reminderSentAt',
+      'soonReminderSentAt', 'feedbackRequestedAt'
     ])
     && d.tenantId == 'perry-tax-pro'
     && d.startMs is int

@@ -14,6 +14,7 @@ export const FEATURES = {
   AUTO_REMINDERS: { plan: "ADVANCED", label: "Automatic booking reminders" },
   RECONCILIATION: { plan: "ADVANCED", label: "Bank reconciliation" },
   FEEDBACK: { plan: "ADVANCED", label: "Customer feedback and reviews" },
+  AUTO_FOLLOWUPS: { plan: "ADVANCED", label: "Automatic review requests and rebooking emails" },
   TEAM: { plan: "ADVANCED", label: "Team members" },
   CAMPAIGNS: { plan: "PREMIUM", label: "Email marketing campaigns" },
   QUARTERLY_REVIEW: { plan: "PREMIUM", label: "Quarterly estimated-tax review with your preparer" },

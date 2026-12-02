@@ -9,10 +9,13 @@ import { periodOf } from "@/lib/tax-reserve";
 import { appointmentMessage } from "@/lib/appointments";
 import { buildChecklist } from "@/lib/tax";
 import { DOC_TYPES } from "@/lib/constants";
-import { REMINDER_TEMPLATE, renderTemplate } from "@/lib/growth-shared";
 import { money, paymentDue } from "@/lib/billing";
 import { syncBilling } from "@/lib/payments";
 import { emailClient, textClient } from "@/lib/notifications";
+import { emailForBusiness, textForBusiness } from "@/lib/business-notify";
+import { customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, rebookMessage } from "@/lib/business-notify-shared";
+import { emailHash, unsubscribeLinks } from "@/lib/business-growth";
+import crypto from "node:crypto";
 import { serviceToken } from "@/lib/service-identity";
 import { formatInZone } from "@/lib/timezone";
 import { rebuildCustomerIndex } from "@/lib/support-customers";
@@ -24,10 +27,14 @@ import { runSupportJob } from "@/lib/support-tickets";
 // what would have been sent.
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 const older = (iso, ms, nowMs) => !iso || Date.parse(iso) < nowMs - ms;
 const mine = (rows) => rows.filter((row) => row.tenantId === TAX_TENANT);
 
-export const TASKS = ["appointments", "bookings", "documents", "signatures", "payments", "subscriptions", "taxReserve", "retention", "support", "staffTasks"];
+// "bookingsSoon" is also run every hour on its own (Cloud Scheduler job
+// perry-tax-hourly → /api/cron/daily?only=bookingsSoon), so each booking gets its
+// "see you soon" message 1–3 hours before the start.
+export const TASKS = ["appointments", "bookings", "bookingsSoon", "bookingFeedback", "rebookNudges", "documents", "signatures", "payments", "subscriptions", "taxReserve", "retention", "support", "staffTasks"];
 
 // How long records are kept. Tax files follow IRS guidance: a preparer keeps a copy of
 // each return and Form 8879 for 3 years, and records that support a return are kept
@@ -60,6 +67,27 @@ async function deliver(ctx, { email, text, mark }) {
   return { sent };
 }
 
+// Same as deliver(), but branded with the business: its name as the sender, replies to
+// its email, texts starting with its name.
+async function deliverForBusiness(ctx, profile, { email, text, mark }) {
+  if (ctx.dryRun) return { sent: [email?.to && "email", text?.to && "text"].filter(Boolean), dryRun: true };
+  const sent = [];
+  if (email?.to && await emailForBusiness(profile, email)) sent.push("email");
+  if (text?.to && await textForBusiness(profile, text)) sent.push("text");
+  if (sent.length && mark) await patchFields(mark.path, mark.fields, ctx.token);
+  return { sent };
+}
+
+// Loads each business profile once and checks its plan once per run.
+function businessCache(ctx, feature) {
+  const profiles = {};
+  const plans = {};
+  return {
+    async allowed(id) { return (plans[id] ??= allows(await getEntitlement(id), feature)); },
+    async profile(id) { return (profiles[id] ??= await getDocument(`bizProfiles/${id}`, ctx.token).catch(() => null)); },
+  };
+}
+
 const tomorrowWindow = (start, nowMs) => start >= nowMs + 12 * HOUR && start < nowMs + 36 * HOUR;
 
 const RUNNERS = {
@@ -85,27 +113,97 @@ const RUNNERS = {
     const rows = mine(await queryCollection("bizBookings", ctx.token, { filters: [["status", "EQUAL", "CONFIRMED"]], limit: 2000 }));
     const window = rows.filter((b) => tomorrowWindow(b.startMs, ctx.nowMs) && !b.reminderSentAt);
     // Automatic reminders are part of the Advanced plan and above.
-    const plans = {};
-    for (const id of new Set(window.map((b) => b.businessId))) plans[id] = allows(await getEntitlement(id), "AUTO_REMINDERS");
-    const due = window.filter((b) => plans[b.businessId]);
-    const profiles = {};
+    const biz = businessCache(ctx, "AUTO_REMINDERS");
+    const due = [];
+    for (const b of window) if (await biz.allowed(b.businessId)) due.push(b);
     const results = [];
     for (const b of due) {
-      profiles[b.businessId] ??= await getDocument(`bizProfiles/${b.businessId}`, ctx.token).catch(() => null);
-      const profile = profiles[b.businessId];
-      const zone = b.timeZone || "America/New_York";
-      const text = renderTemplate(REMINDER_TEMPLATE, {
-        name: b.customerName, service: b.serviceName, business: profile?.name || "us",
-        date: formatInZone(b.startMs, zone, { weekday: "long", month: "long", day: "numeric" }),
-        time: formatInZone(b.startMs, zone, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
-      });
-      results.push(await deliver(ctx, {
-        email: b.customerEmail && { to: b.customerEmail, name: b.customerName, subject: `Reminder: ${b.serviceName} with ${profile?.name || "us"}`, text, link: profile?.slug ? `/business/${profile.slug}` : "/" },
-        text: { to: b.customerPhone, text },
+      const profile = await biz.profile(b.businessId);
+      const m = customerMessage("DAY_BEFORE", b, profile);
+      results.push(await deliverForBusiness(ctx, profile, {
+        email: b.customerEmail && { to: b.customerEmail, subject: m.subject, text: m.text },
+        text: { to: b.customerPhone, body: m.sms },
         mark: { path: `bizBookings/${b.id}`, fields: { reminderSentAt: new Date(ctx.nowMs).toISOString() } },
       }));
     }
     return summary(due.length, results);
+  },
+
+  // "See you soon", 1 to 3 hours before a confirmed booking (run hourly).
+  async bookingsSoon(ctx) {
+    const rows = mine(await queryCollection("bizBookings", ctx.token, { filters: [["status", "EQUAL", "CONFIRMED"]], limit: 2000 }));
+    const biz = businessCache(ctx, "AUTO_REMINDERS");
+    const due = [];
+    for (const b of dueSoon(rows, ctx.nowMs)) if (await biz.allowed(b.businessId)) due.push(b);
+    const results = [];
+    for (const b of due) {
+      const profile = await biz.profile(b.businessId);
+      const m = customerMessage("SOON", b, profile);
+      results.push(await deliverForBusiness(ctx, profile, {
+        email: b.customerEmail && { to: b.customerEmail, subject: m.subject, text: m.text },
+        text: { to: b.customerPhone, body: m.sms },
+        mark: { path: `bizBookings/${b.id}`, fields: { soonReminderSentAt: new Date(ctx.nowMs).toISOString() } },
+      }));
+    }
+    return summary(due.length, results);
+  },
+
+  // A private feedback link, by email, a few hours after a visit is marked done.
+  async bookingFeedback(ctx) {
+    const rows = mine(await queryCollection("bizBookings", ctx.token, { filters: [["status", "EQUAL", "COMPLETED"]], limit: 2000 }));
+    const biz = businessCache(ctx, "AUTO_FOLLOWUPS");
+    const due = [];
+    for (const b of dueFeedback(rows, ctx.nowMs)) if (await biz.allowed(b.businessId)) due.push(b);
+    const results = [];
+    for (const b of due) {
+      const profile = await biz.profile(b.businessId);
+      // The owner may already have asked by hand: reuse that link, never make a second.
+      const existing = await queryCollection("bizFeedbackRequests", ctx.token, { filters: [["bookingId", "EQUAL", b.id]], limit: 1 }).catch(() => []);
+      const token = existing[0]?.id || crypto.randomBytes(24).toString("base64url");
+      if (!existing.length && !ctx.dryRun) {
+        await setDocument(`bizFeedbackRequests/${token}`, {
+          tenantId: TAX_TENANT, businessId: b.businessId, bookingId: b.id, serviceName: b.serviceName,
+          customerFirstName: String(b.customerName || "").split(/\s+/)[0].slice(0, 40),
+          createdAt: new Date(ctx.nowMs).toISOString(), expiresAtMs: ctx.nowMs + 60 * DAY,
+        }, ctx.token, { createOnly: true });
+      }
+      const m = feedbackMessage(b, profile, `${SITE}/feedback/${token}`);
+      results.push(await deliverForBusiness(ctx, profile, {
+        email: { to: b.customerEmail, subject: m.subject, text: m.text },
+        mark: { path: `bizBookings/${b.id}`, fields: { feedbackRequestedAt: new Date(ctx.nowMs).toISOString() } },
+      }));
+    }
+    return summary(due.length, results);
+  },
+
+  // "Time for your next appointment", by email, about 6 weeks after the last visit, only
+  // to customers who agreed to marketing and did not unsubscribe. Marketing, so email
+  // only, with an unsubscribe link and one-click headers.
+  async rebookNudges(ctx) {
+    const profiles = mine(await queryCollection("bizProfiles", ctx.token, { filters: [["status", "EQUAL", "PUBLISHED"]], limit: 1000 }));
+    const biz = businessCache(ctx, "AUTO_FOLLOWUPS");
+    const results = [];
+    let due = 0;
+    for (const profile of profiles) {
+      const businessId = profile.id;
+      if (!(await biz.allowed(businessId))) continue;
+      const [bookings, customers, optOuts] = await Promise.all([
+        queryCollection("bizBookings", ctx.token, { filters: [["businessId", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
+        queryCollection("taxBusinessCustomers", ctx.token, { filters: [["ownerUid", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
+        queryCollection("bizOptOuts", ctx.token, { filters: [["businessId", "EQUAL", businessId]], limit: 5000 }).catch(() => []),
+      ]);
+      const list = dueRebook({ customers, bookings, optedOut: new Set(optOuts.map((o) => o.emailHash)), hash: emailHash, nowMs: ctx.nowMs });
+      due += list.length;
+      for (const { customer, last } of list) {
+        const links = await unsubscribeLinks(businessId, profile.slug, customer.email);
+        const m = rebookMessage(customer, profile, { lastService: last.serviceName, site: SITE });
+        results.push(await deliverForBusiness(ctx, profile, {
+          email: { to: customer.email, subject: m.subject, text: m.text, unsubscribeUrl: links.page, oneClickUrl: links.oneClick },
+          mark: { path: `taxBusinessCustomers/${customer.id}`, fields: { rebookNudgeAt: new Date(ctx.nowMs).toISOString() } },
+        }));
+      }
+    }
+    return summary(due, results);
   },
 
   // Returns waiting on documents: at most every 4 days.
