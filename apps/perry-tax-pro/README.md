@@ -107,6 +107,10 @@ Preparers use the normal `/login` page and are redirected to `/admin`.
 
 ## Deployment
 
+Merges to `master` deploy automatically through GitHub Actions (checks first, then
+Cloud Run and Hosting). Setup and rollback: `docs/CI-CD.md`. The manual commands below
+still work for an emergency deploy.
+
 The Dockerfile builds the standalone Next.js server. Cloud Run receives the
 Firebase public configuration as environment variables and `SESSION_SECRET`
 from Secret Manager. After deploying a new Cloud Run revision, redeploy the
