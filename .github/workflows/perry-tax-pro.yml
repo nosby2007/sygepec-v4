@@ -70,11 +70,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
-      - run: npm install -g firebase-tools@13
+      - run: npm install -g firebase-tools@latest && firebase --version
       - uses: actions/cache@v4
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-13
+          key: firebase-emulators-latest
       - run: npm run test:rules
       - run: npm run test:integration
         env:
@@ -138,5 +138,5 @@ jobs:
           for path in / /business /login; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors "https://innovacaresoftware.com$path")
             echo "$path -> $code"
-            if [ "$code" -ge 500 ]; then echo "::error::$path answered $code"; exit 1; fi
+            if [ "$code" -lt 200 ] || [ "$code" -ge 400 ]; then echo "::error::$path answered $code"; exit 1; fi
           done
