@@ -1,0 +1,131 @@
+# InnovaTax (apps/perry-tax-pro): checks on every pull request, production deploy on
+# every merge to master. Setup (one time, Workload Identity Federation, no JSON keys):
+# apps/perry-tax-pro/docs/CI-CD.md
+name: InnovaTax CI/CD
+
+on:
+  pull_request:
+    paths: ["apps/perry-tax-pro/**", ".github/workflows/perry-tax-pro.yml"]
+  push:
+    branches: [master]
+    paths: ["apps/perry-tax-pro/**", ".github/workflows/perry-tax-pro.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/perry-tax-pro
+
+env:
+  # Public Firebase web config (same values as .env.example); needed by the build.
+  NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyCxJDbuYDxKEDAcfbI0GGvBs6U9tbEzOmk
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: sygepec-v4.firebaseapp.com
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: sygepec-v4
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: sygepec-v4.firebasestorage.app
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "171326187440"
+  NEXT_PUBLIC_FIREBASE_APP_ID: "1:171326187440:web:343710f7181c7948dd5875"
+  NEXT_PUBLIC_SITE_URL: https://innovacaresoftware.com
+
+jobs:
+  checks:
+    name: Lint, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/perry-tax-pro/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          SESSION_SECRET: ci-only-session-secret-not-used-anywhere-0000
+
+  emulator-tests:
+    name: Firestore rules and integration tests (emulators)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/perry-tax-pro/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm install -g firebase-tools@14
+      - run: npm run test:rules
+      - run: npm run test:integration
+        env:
+          SESSION_SECRET: ci-only-session-secret-not-used-anywhere-0000
+
+  deploy:
+    name: Deploy to production
+    needs: [checks, emulator-tests]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://innovacaresoftware.com
+    # One deploy at a time; a newer merge waits instead of cancelling a half-done deploy.
+    concurrency:
+      group: perry-tax-pro-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: sygepec-v4
+      REGION: us-central1
+      SERVICE: perry-tax-pro
+      HOSTING_SITE: perry-tax-pro-sygepec-v4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check deploy settings
+        run: |
+          if [ -z "${{ vars.GCP_WIF_PROVIDER }}" ] || [ -z "${{ vars.GCP_DEPLOY_SA }}" ]; then
+            echo "::error::Repository variables GCP_WIF_PROVIDER and GCP_DEPLOY_SA are not set. See apps/perry-tax-pro/docs/CI-CD.md"
+            exit 1
+          fi
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # --source builds the Dockerfile with Cloud Build. Existing environment variables
+      # and Secret Manager references on the service are kept as they are.
+      - name: Deploy Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" --source . --region "$REGION" --project "$PROJECT_ID" --quiet \
+            --labels "commit-sha=${GITHUB_SHA::12},managed-by=github-actions"
+
+      # Hosting pins its rewrite to the current revision, so it must be redeployed after
+      # every Cloud Run deploy.
+      - name: Deploy Hosting (pinned rewrite to the new revision)
+        run: |
+          mkdir -p hosting
+          npx --yes firebase-tools@14 deploy --only "hosting:$HOSTING_SITE" --project "$PROJECT_ID" --non-interactive \
+            --message "github ${GITHUB_SHA::12}"
+
+      - name: Smoke test
+        run: |
+          for path in / /business /login; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors "https://innovacaresoftware.com$path")
+            echo "$path -> $code"
+            if [ "$code" -ge 500 ]; then echo "::error::$path answered $code"; exit 1; fi
+          done
