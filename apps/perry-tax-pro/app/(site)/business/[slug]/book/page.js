@@ -15,9 +15,9 @@ export default async function BookBusinessPage({ params, searchParams }) {
   const profile = await resolveBusiness((await params).slug);
   if (!profile) notFound();
   const [services, staff] = await Promise.all([publicServices(profile.businessId), publicStaff(profile.businessId)]);
-  const params = (await searchParams) || {};
+  const query = (await searchParams) || {};
   // ?service=<id>, or ?style=<name> from the business's own website ("Book this style").
-  const preselect = services.some((x) => x.id === params.service) ? params.service : matchServiceByName(services, params.style);
+  const preselect = services.some((x) => x.id === query.service) ? query.service : matchServiceByName(services, query.style);
 
   return (
     <main className="section" style={{ paddingTop: 48 }}>
