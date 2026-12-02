@@ -44,7 +44,7 @@ export default function DocumentCenter({ returnId, docs, checklist, canDelete = 
   };
 
   return (
-    <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.2fr)", alignItems: "start" }}>
+    <div className="grid-2 split-cols" style={{ "--split": "minmax(0,1fr) minmax(0,1.2fr)", alignItems: "start" }}>
       <div className="card">
         <div className="card-title">
           <div><h3>Your checklist</h3><div className="sub">Tap an item to upload it</div></div>

@@ -155,7 +155,7 @@ export default function BusinessLedger() {
       </div>
     </div>
 
-    <div className="grid-main mt" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.3fr)" }}>
+    <div className="grid-main mt split-cols" style={{ "--split": "minmax(0,1fr) minmax(0,1.3fr)" }}>
       <div className="card">
         <div className="card-title"><div className="row nowrap"><span className="kpi-icon"><Icon name="plus" size={18} /></span><h3>New transaction</h3></div></div>
         <form onSubmit={save} className="stack">
