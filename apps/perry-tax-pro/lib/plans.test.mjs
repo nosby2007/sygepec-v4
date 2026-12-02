@@ -31,6 +31,14 @@ test("after the trial with no plan, nothing is unlocked; a cancelled plan counts
   assert.match(upgradeMessage("CAMPAIGNS"), /Premium plan/);
 });
 
+test("the Basic plan includes the public page and online booking", () => {
+  const ent = entitlement({ billing: { plan: "BASIC", status: "active" }, nowMs: NOW });
+  assert.equal(allows(ent, "PUBLIC_PAGE"), true);
+  assert.equal(allows(ent, "BOOKINGS"), true);
+  assert.equal(allows(ent, "AUTO_REMINDERS"), false);
+  assert.equal(teamLimit(ent), 0);
+});
+
 test("a failed renewal keeps the plan while Stripe retries the card", () => {
   const ent = entitlement({ billing: { plan: "BASIC", status: "past_due" }, nowMs: NOW });
   assert.equal(ent.pastDue, true);
