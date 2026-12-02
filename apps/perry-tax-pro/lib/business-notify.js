@@ -17,7 +17,10 @@ export async function emailForBusiness(profile, { to, subject, text, unsubscribe
 export async function textForBusiness(profile, { to, body }) {
   const number = toE164(to);
   if (!twilioSmsConfigured() || !number) return false;
-  const text = /Reply STOP/i.test(body) ? body : `${body} Reply STOP to opt out.`;
+  // Keep the opt-out footer whole: trim the message itself if it is too long.
+  const footer = " Reply STOP to opt out.";
+  const main = String(body).replace(/\s*Reply STOP to opt out\.?\s*$/i, "");
+  const text = `${main.length + footer.length > 600 ? `${main.slice(0, 597 - footer.length)}…` : main}${footer}`;
   return sendSms({ to: number, body: text }).then(() => true, () => false);
 }
 

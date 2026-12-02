@@ -23,6 +23,9 @@ test("customer messages are branded with the business and carry no price", () =>
   assert.match(m.text, /https:\/\/innovacaresoftware\.com\/business\/glamour-african-hair-braiding\/booking\/tok/);
   assert.match(m.text, /— Glamour African Hair Braiding\n\(478\) 960-0406\n211 Rusty Plow Ln, Perry, GA 31069$/);
   assert.match(m.sms, /^Glamour African Hair Braiding: Booked:/);
+  assert.doesNotMatch(m.sms, /https?:/, "the long private link never goes in a text");
+  assert.match(m.sms, /use the link in your email or call \(478\) 960-0406\.$/);
+  assert.ok(m.sms.length < 300);
   assert.doesNotMatch(m.text + m.sms, /220|\$|InnovaCare Tax|Waist/);
 });
 
@@ -38,6 +41,10 @@ test("cancellation offers to book again and no change link", () => {
   assert.match(m.text, /\/business\/glamour-african-hair-braiding\/book/);
   assert.doesNotMatch(m.text, /private link/);
   assert.doesNotMatch(m.sms, /Manage/);
+});
+
+test("the day-before reminder names the day instead of saying tomorrow", () => {
+  assert.equal(customerMessage("DAY_BEFORE", booking, profile).subject, "Reminder: Boho Knotless on Saturday, December 5 at 10:30 AM EST");
 });
 
 test("see-you-soon includes the full address", () => {

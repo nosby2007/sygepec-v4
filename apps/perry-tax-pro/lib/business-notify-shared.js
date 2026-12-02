@@ -61,14 +61,17 @@ export function customerMessage(kind, booking, profile, { manageUrl = "", site =
     CONFIRMED: { subject: `Confirmed: ${service} on ${day}`, line: `Good news: your ${service} at ${business} on ${day} at ${time} is confirmed.`, sms: `Confirmed: ${service} on ${day} at ${time}.` },
     MOVED: { subject: `New time: ${service} on ${day}`, line: `Your ${service} at ${business} is now on ${day} at ${time}.`, sms: `Your ${service} is now on ${day} at ${time}.` },
     CANCELLED: { subject: `Cancelled: ${service} on ${day}`, line: `Your ${service} at ${business} on ${day} at ${time} was cancelled.${page ? ` Book a new time any day: ${page}/book` : ""}`, sms: `Your ${service} on ${day} at ${time} was cancelled.` },
-    DAY_BEFORE: { subject: `Reminder: ${service} tomorrow at ${time}`, line: `A reminder of your ${service}${withWho} at ${business} on ${day} at ${time}.`, sms: `Reminder: ${service} ${day} at ${time}.` },
+    DAY_BEFORE: { subject: `Reminder: ${service} on ${day} at ${time}`, line: `A reminder of your ${service}${withWho} at ${business} on ${day} at ${time}.`, sms: `Reminder: ${service} ${day} at ${time}.` },
     SOON: { subject: `See you soon: ${service} at ${time}`, line: `See you soon! Your ${service} at ${business} starts today at ${time}.${fullAddress(profile) ? ` Address: ${fullAddress(profile)}.` : ""}`, sms: `See you soon! Your ${service} starts today at ${time}.` },
   };
   const v = variants[kind];
   if (!v) throw new Error(`Unknown message kind ${kind}`);
   const showChange = kind !== "CANCELLED";
   const text = [`Hi ${firstName(booking.customerName)},`, "", v.line, ...(showChange && changeLine ? ["", changeLine] : []), "", signature(profile)].join("\n");
-  const sms = `${business}: ${v.sms}${showChange && manage ? ` Manage: ${manage}` : ""}`;
+  // The private link (≈700 characters) is email-only: in a text it would be cut at the
+  // provider's limit together with the opt-out footer.
+  const smsHelp = !showChange ? "" : manage ? " To change it, use the link in your email" : "";
+  const sms = `${business}: ${v.sms}${smsHelp}${smsHelp && profile?.phone ? ` or call ${profile.phone}.` : smsHelp ? "." : profile?.phone && showChange ? ` Questions? Call ${profile.phone}.` : ""}`;
   return { subject: v.subject, text, sms };
 }
 

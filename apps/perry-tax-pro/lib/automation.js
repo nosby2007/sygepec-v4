@@ -13,7 +13,7 @@ import { money, paymentDue } from "@/lib/billing";
 import { syncBilling } from "@/lib/payments";
 import { emailClient, textClient } from "@/lib/notifications";
 import { emailForBusiness, textForBusiness } from "@/lib/business-notify";
-import { customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, rebookMessage } from "@/lib/business-notify-shared";
+import { FEEDBACK_WINDOW, customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, rebookMessage } from "@/lib/business-notify-shared";
 import { emailHash, unsubscribeLinks } from "@/lib/business-growth";
 import crypto from "node:crypto";
 import { serviceToken } from "@/lib/service-identity";
@@ -150,7 +150,10 @@ const RUNNERS = {
 
   // A private feedback link, by email, a few hours after a visit is marked done.
   async bookingFeedback(ctx) {
-    const rows = mine(await queryCollection("bizBookings", ctx.token, { filters: [["status", "EQUAL", "COMPLETED"]], limit: 2000 }));
+    // Only bookings touched inside the feedback window, so old history never crowds out
+    // recent visits (a single-field range on updatedAt needs no composite index).
+    const since = new Date(ctx.nowMs - FEEDBACK_WINDOW.toMs).toISOString();
+    const rows = mine(await queryCollection("bizBookings", ctx.token, { filters: [["updatedAt", "GREATER_THAN_OR_EQUAL", since]], limit: 5000 }));
     const biz = businessCache(ctx, "AUTO_FOLLOWUPS");
     const due = [];
     for (const b of dueFeedback(rows, ctx.nowMs)) if (await biz.allowed(b.businessId)) due.push(b);
@@ -160,6 +163,12 @@ const RUNNERS = {
       // The owner may already have asked by hand: reuse that link, never make a second.
       const existing = await queryCollection("bizFeedbackRequests", ctx.token, { filters: [["bookingId", "EQUAL", b.id]], limit: 1 }).catch(() => []);
       const token = existing[0]?.id || crypto.randomBytes(24).toString("base64url");
+      // Already answered through a link the owner shared: nothing to ask, just record it.
+      if (existing.length && await getDocument(`bizFeedback/${token}`, ctx.token).catch(() => null)) {
+        if (!ctx.dryRun) await patchFields(`bizBookings/${b.id}`, { feedbackRequestedAt: new Date(ctx.nowMs).toISOString() }, ctx.token);
+        results.push({ sent: [], skipped: "answered" });
+        continue;
+      }
       if (!existing.length && !ctx.dryRun) {
         await setDocument(`bizFeedbackRequests/${token}`, {
           tenantId: TAX_TENANT, businessId: b.businessId, bookingId: b.id, serviceName: b.serviceName,
@@ -187,11 +196,18 @@ const RUNNERS = {
     for (const profile of profiles) {
       const businessId = profile.id;
       if (!(await biz.allowed(businessId))) continue;
-      const [bookings, customers, optOuts] = await Promise.all([
-        queryCollection("bizBookings", ctx.token, { filters: [["businessId", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
-        queryCollection("taxBusinessCustomers", ctx.token, { filters: [["ownerUid", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
-        queryCollection("bizOptOuts", ctx.token, { filters: [["businessId", "EQUAL", businessId]], limit: 5000 }).catch(() => []),
-      ]);
+      let bookings, customers, optOuts;
+      try {
+        [bookings, customers, optOuts] = await Promise.all([
+          queryCollection("bizBookings", ctx.token, { filters: [["businessId", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
+          queryCollection("taxBusinessCustomers", ctx.token, { filters: [["ownerUid", "EQUAL", businessId], ["tenantId", "EQUAL", TAX_TENANT]], limit: 2000 }),
+          queryCollection("bizOptOuts", ctx.token, { filters: [["businessId", "EQUAL", businessId]], limit: 5000 }),
+        ]);
+      } catch {
+        // Without the opt-out list we cannot honour unsubscribes: skip this business today.
+        results.push({ sent: [], skipped: "lookup-failed" });
+        continue;
+      }
       const list = dueRebook({ customers, bookings, optedOut: new Set(optOuts.map((o) => o.emailHash)), hash: emailHash, nowMs: ctx.nowMs });
       due += list.length;
       for (const { customer, last } of list) {
