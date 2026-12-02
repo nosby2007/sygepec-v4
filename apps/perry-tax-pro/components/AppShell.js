@@ -107,14 +107,14 @@ export default function AppShell({ links, user, app = null, children }) {
       <main className="main">
         <div className="topbar">
           <div className="crumbs">
-            <span>{area}</span>
-            <Icon name="arrow" size={14} />
+            <span className="crumbs-area">{area}</span>
+            <Icon name="arrow" size={14} className="crumbs-sep" />
             <b>{current.label}</b>
           </div>
           <div className="topbar-actions">
             {isClient && <GuideButton />}
             <span className="topbar-chip hide-sm" suppressHydrationWarning><Icon name="calendar" size={15} />{today}</span>
-            <span className="topbar-chip"><span className="live-dot" />Secure session</span>
+            <span className="topbar-chip topbar-secure" title="Secure session"><span className="live-dot" /><span className="topbar-secure-label">Secure session</span></span>
           </div>
         </div>
         <div className="fade-in" key={path}>{children}</div>
