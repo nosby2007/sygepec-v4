@@ -18,21 +18,20 @@ defaults:
   run:
     working-directory: apps/perry-tax-pro
 
-env:
-  # Public Firebase web config (same values as .env.example); needed by the build.
-  NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyCxJDbuYDxKEDAcfbI0GGvBs6U9tbEzOmk
-  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: sygepec-v4.firebaseapp.com
-  NEXT_PUBLIC_FIREBASE_PROJECT_ID: sygepec-v4
-  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: sygepec-v4.firebasestorage.app
-  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "171326187440"
-  NEXT_PUBLIC_FIREBASE_APP_ID: "1:171326187440:web:343710f7181c7948dd5875"
-  NEXT_PUBLIC_SITE_URL: https://innovacaresoftware.com
-
 jobs:
   checks:
     name: Lint, unit tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Public Firebase web config (same values as .env.example); needed by the build.
+      NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyCxJDbuYDxKEDAcfbI0GGvBs6U9tbEzOmk
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: sygepec-v4.firebaseapp.com
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: sygepec-v4
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: sygepec-v4.firebasestorage.app
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "171326187440"
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:171326187440:web:343710f7181c7948dd5875"
+      NEXT_PUBLIC_SITE_URL: https://innovacaresoftware.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +50,14 @@ jobs:
     name: Firestore rules and integration tests (emulators)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # Emulator-only demo project (see docs/PHASE3-BUSINESS-BOOKING.md): never the real one.
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-perry-tax
+      NEXT_PUBLIC_FIREBASE_API_KEY: fake-api-key
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: demo-perry-tax.appspot.com
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9098
+      FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9195
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
