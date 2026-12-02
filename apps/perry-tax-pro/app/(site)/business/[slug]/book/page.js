@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
 import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
 import PublicBookingForm from "./PublicBookingForm";
+import { matchServiceByName } from "@/lib/business-display";
 
 export async function generateMetadata({ params }) {
   const profile = await resolveBusiness((await params).slug);
@@ -14,7 +15,9 @@ export default async function BookBusinessPage({ params, searchParams }) {
   const profile = await resolveBusiness((await params).slug);
   if (!profile) notFound();
   const [services, staff] = await Promise.all([publicServices(profile.businessId), publicStaff(profile.businessId)]);
-  const preselect = (await searchParams)?.service;
+  const params = (await searchParams) || {};
+  // ?service=<id>, or ?style=<name> from the business's own website ("Book this style").
+  const preselect = services.some((x) => x.id === params.service) ? params.service : matchServiceByName(services, params.style);
 
   return (
     <main className="section" style={{ paddingTop: 48 }}>
@@ -33,7 +36,7 @@ export default async function BookBusinessPage({ params, searchParams }) {
             business={{ name: profile.name, autoConfirm: profile.autoConfirm, phone: profile.phone || "" }}
             services={services.map(({ id, name, priceCents, durationMinutes, description }) => ({ id, name, priceCents, durationMinutes, description }))}
             staff={staff.map(({ id, name, title, serviceIds }) => ({ id, name, title, serviceIds }))}
-            preselect={services.some((s) => s.id === preselect) ? preselect : services[0].id}
+            preselect={preselect || services[0]?.id}
           />
         )}
       </div>
