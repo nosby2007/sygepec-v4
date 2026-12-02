@@ -9,8 +9,9 @@ export const FEATURES = {
   WORKSPACE: { plan: "BASIC", label: "Your business workspace" },
   BOOKKEEPING: { plan: "BASIC", label: "Bookkeeping and receipts" },
   INVOICES: { plan: "BASIC", label: "Invoices and online pay links" },
-  PUBLIC_PAGE: { plan: "ADVANCED", label: "Public page and online booking" },
-  BOOKINGS: { plan: "ADVANCED", label: "Booking calendar" },
+  // The public page and booking are in every plan: they are how a business finds customers.
+  PUBLIC_PAGE: { plan: "BASIC", label: "Public page and online booking" },
+  BOOKINGS: { plan: "BASIC", label: "Booking calendar" },
   AUTO_REMINDERS: { plan: "ADVANCED", label: "Automatic booking reminders" },
   RECONCILIATION: { plan: "ADVANCED", label: "Bank reconciliation" },
   FEEDBACK: { plan: "ADVANCED", label: "Customer feedback and reviews" },
@@ -54,8 +55,8 @@ export const TEAM_LIMIT = { BASIC: 0, ADVANCED: 3, PREMIUM: null };
 
 // What the plan cards list.
 export const PLAN_HIGHLIGHTS = {
-  BASIC: ["Bookkeeping, income, expenses and receipts", "Invoices with online pay links to your bank", "Tax set-aside and quarterly reminders", "Customer list", "Year-end handoff to your preparer"],
-  ADVANCED: ["Everything in Basic", "Public page and online booking", "Automatic booking reminders", "Bank reconciliation", "Customer feedback and reviews", "Up to 3 team members"],
+  BASIC: ["Public page and online booking", "Booking calendar", "Bookkeeping, income, expenses and receipts", "Invoices with online pay links to your bank", "Tax set-aside and quarterly reminders", "Customer list", "Year-end handoff to your preparer"],
+  ADVANCED: ["Everything in Basic", "Automatic booking reminders", "Bank reconciliation", "Customer feedback and reviews", "Up to 3 team members"],
   PREMIUM: ["Everything in Advanced", "Email marketing campaigns", "Unlimited team members", "Quarterly estimated-tax review with your preparer", "Priority support"],
 };
 
