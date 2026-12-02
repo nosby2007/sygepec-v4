@@ -12,6 +12,7 @@ import {
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
+import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
 
 // Business booking. A business is identified by its owner's uid (businessId), which is
 // also the `ownerUid` already stored on existing business records, so nothing migrates.
@@ -456,11 +457,14 @@ export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) 
     },
   });
   const token = await seal({ b: id, bid: profile.businessId, s: profile.slug, rt: guest.refreshToken }, GUEST_LINK, "400d");
+  const manageUrl = `/business/${profile.slug}/booking/${token}`;
+  // The booking is saved; messages are best-effort and never fail the request.
+  await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
   return {
     id,
     status,
     when: whenLabel(startMs, settings.timeZone),
-    manageUrl: `/business/${profile.slug}/booking/${token}`,
+    manageUrl,
     token,
     startMs,
     serviceName: service.name,
@@ -500,6 +504,7 @@ export async function changeGuestBooking(token, action, input = {}) {
       replaceWrite(`bizBookings/${booking.id}`, next, booking.updateTime),
       ...(booking.slotIds || []).map((slotId) => deleteWrite(`bizSlots/${slotId}`)),
     ], idToken);
+    await Promise.all([notifyCustomer("CANCELLED", next, profile), notifyOwner("CANCELLED", next, profile)]);
     return bookingDto({ ...next, id: booking.id });
   }
   if (action === "reschedule") {
@@ -530,6 +535,8 @@ export async function changeGuestBooking(token, action, input = {}) {
         };
       },
     });
+    const manageUrl = `/business/${opened.slug || profile.slug}/booking/${token}`;
+    await Promise.all([notifyCustomer("MOVED", next, profile, { manageUrl }), notifyOwner("MOVED", next, profile)]);
     return bookingDto({ ...next, id: booking.id });
   }
   throw new BusinessError("Unsupported action.");
@@ -560,7 +567,7 @@ async function ownerContext(session) {
 }
 
 export async function createOwnerBooking(session, input) {
-  const { settings, staff } = await ownerContext(session);
+  const { profile, settings, staff } = await ownerContext(session);
   const serviceId = safeId(input.serviceId);
   const service = serviceId ? await getDocument(`taxBusinessServices/${serviceId}`, session.idToken).catch(() => null) : null;
   if (!service || service.ownerUid !== session.uid) throw new BusinessError("Choose a service.");
@@ -590,6 +597,8 @@ export async function createOwnerBooking(session, input) {
       return { writes: [createWrite(`bizBookings/${id}`, booking), ...lockWrites(session.uid, id, slotIds, now)] };
     },
   });
+  // A booking taken by phone still gets a written confirmation when contact details exist.
+  if (input.notify !== false && (booking.customerEmail || booking.customerPhone)) await notifyCustomer("NEW", booking, profile);
   return bookingDto({ ...booking, id });
 }
 
@@ -606,14 +615,15 @@ export async function changeOwnerBooking(session, rawId, action, input = {}) {
   switch (action) {
     case "confirm":
       if (booking.status !== "REQUESTED") throw new BusinessError("Only requested bookings can be confirmed.");
-      return save({ ...base, status: "CONFIRMED", updatedAt: now });
+      return save({ ...base, status: "CONFIRMED", updatedAt: now }).then((dto) => tellCustomer(session, "CONFIRMED", { ...base, status: "CONFIRMED" }, dto));
     case "complete":
     case "no_show":
       if (booking.status !== "CONFIRMED") throw new BusinessError("Only confirmed bookings can be closed.");
       return save({ ...base, status: action === "complete" ? "COMPLETED" : "NO_SHOW", updatedAt: now });
     case "cancel":
       if (!ACTIVE.includes(booking.status)) throw new BusinessError("This booking is already closed.");
-      return save({ ...base, status: "CANCELLED", slotIds: [], cancelledBy: "BUSINESS", cancelReason: cleanText(input.reason, 300) || null, updatedAt: now }, release());
+      return save({ ...base, status: "CANCELLED", slotIds: [], cancelledBy: "BUSINESS", cancelReason: cleanText(input.reason, 300) || null, updatedAt: now }, release())
+        .then((dto) => tellCustomer(session, "CANCELLED", base, dto));
     case "reschedule": {
       if (!ACTIVE.includes(booking.status)) throw new BusinessError("Closed bookings cannot be moved.");
       const startMs = Date.parse(input.start);
@@ -641,11 +651,21 @@ export async function changeOwnerBooking(session, rawId, action, input = {}) {
           };
         },
       });
-      return bookingDto({ ...next, id });
+      return tellCustomer(session, "MOVED", next, bookingDto({ ...next, id }));
     }
     default:
       throw new BusinessError("Unsupported action.");
   }
+}
+
+// After the owner confirms, cancels or moves a booking, the customer hears about it
+// (unless the owner added it for a walk-in without contact details). Returns dto as is.
+async function tellCustomer(session, kind, booking, dto) {
+  if (booking.customerEmail || booking.customerPhone) {
+    const profile = await getOwnProfile(session).catch(() => null);
+    if (profile) await notifyCustomer(kind, booking, profile);
+  }
+  return dto;
 }
 
 export { bookingDto, whenLabel };
