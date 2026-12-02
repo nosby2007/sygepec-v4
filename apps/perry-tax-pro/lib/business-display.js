@@ -21,3 +21,23 @@ export const mediaUrl = (path) => (path ? `/api/public/media/${path}` : null);
 export function addressLine(profile) {
   return [profile.address, [profile.city, [profile.state, profile.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
 }
+
+// "Boho Knotless", "boho-knotless" and "knotless braids (boho)" all find the same service:
+// an exact match on letters and digits first, then the best word overlap. null if nothing
+// fits, so the page falls back to its first service.
+const words = (text) => String(text || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+export function matchServiceByName(services, wanted) {
+  const want = words(wanted).slice(0, 12);
+  if (!want.length || !services?.length) return null;
+  const key = want.join("");
+  const exact = services.find((s) => words(s.name).join("") === key);
+  if (exact) return exact.id;
+  let best = null;
+  let bestScore = 0;
+  for (const s of services) {
+    const have = new Set(words(s.name));
+    const score = want.filter((w) => have.has(w) || have.has(w.replace(/s$/, "")) || have.has(`${w}s`)).length / Math.max(want.length, have.size);
+    if (score > bestScore) { best = s.id; bestScore = score; }
+  }
+  return bestScore >= 0.5 ? best : null;
+}
