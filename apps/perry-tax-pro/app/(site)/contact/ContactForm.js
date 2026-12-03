@@ -29,7 +29,8 @@ export default function ContactForm({ topics, initialTopic = null, initialMessag
         <div className="field"><label htmlFor="ct-phone">Phone (optional)</label><input id="ct-phone" className="input" maxLength={30} autoComplete="tel" value={f.phone} onChange={set("phone")} /></div>
         <div className="field"><label htmlFor="ct-topic">Topic</label><select id="ct-topic" className="input select" value={f.topic} onChange={set("topic")}>{topics.map((t) => <option key={t}>{t}</option>)}</select></div>
         <div className="field full"><label htmlFor="ct-message">Message</label><textarea id="ct-message" className="textarea" rows={6} required minLength={10} maxLength={3000} value={f.message} onChange={set("message")} /></div>
-        <div className="hp-field" aria-hidden="true"><label htmlFor="ct-company">Company</label><input id="ct-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={set("company")} /></div>
+        {/* Bot trap. No "company"-like id or label: browser autofill ignores autoComplete="off" and filled it for real people. */}
+        <div className="hp-field" aria-hidden="true"><label htmlFor="ct-hpx">Leave this empty</label><input id="ct-hpx" name="hpx" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore value={f.company} onChange={set("company")} /></div>
       </div>
       <p className="hint">Please don&apos;t include Social Security numbers or other sensitive tax details. Use the secure client portal for documents.</p>
       {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}

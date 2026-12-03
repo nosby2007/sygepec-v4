@@ -106,7 +106,8 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           <div className="field"><label htmlFor="g-email">Email</label><input id="g-email" type="email" className="input" required maxLength={254} autoComplete="email" value={f.email} onChange={set("email")} /></div>
           <div className="field"><label htmlFor="g-phone">Phone (optional)</label><input id="g-phone" className="input" maxLength={30} autoComplete="tel" value={f.phone} onChange={set("phone")} /></div>
           <div className="field span-2"><label htmlFor="g-notes">Anything the business should know?</label><textarea id="g-notes" className="textarea" maxLength={500} value={f.notes} onChange={set("notes")} /></div>
-          <div className="hp-field" aria-hidden="true"><label htmlFor="g-company">Company</label><input id="g-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={set("company")} /></div>
+          {/* Bot trap. No "company"-like id or label: browser autofill ignores autoComplete="off" and filled it for real people. */}
+          <div className="hp-field" aria-hidden="true"><label htmlFor="g-hpx">Leave this empty</label><input id="g-hpx" name="hpx" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore value={f.company} onChange={set("company")} /></div>
         </div>
         <p className="hint">Your details go to {business.name} to manage this booking. They are not used for marketing.</p>
       </div>
