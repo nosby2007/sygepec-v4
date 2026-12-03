@@ -392,7 +392,7 @@ export function throttle(key, limit, windowMs) {
 export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) {
   // Bots fill every field and submit instantly; people do neither.
   if (input.company || (Number(input.startedAt) && Date.now() - Number(input.startedAt) < 2500))
-    throw new BusinessError("Please try again.", 400);
+    throw new BusinessError("We could not confirm this booking. Please reload the page and try again.", 400);
   const customerName = cleanText(input.name, 100);
   const customerEmail = cleanEmail(input.email);
   if (customerName.length < 2 || !customerEmail) throw new BusinessError("Enter your name and a valid email.");
