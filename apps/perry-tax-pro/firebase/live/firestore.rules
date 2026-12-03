@@ -1,0 +1,2471 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && uid != null && request.auth.uid == uid;
+    }
+
+    function userExists() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return userExists()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+        : {};
+    }
+
+    function roleValue() {
+      let u = userData();
+      return u.role != null ? u.role : null;
+    }
+
+    function globalRoleValue() {
+      let u = userData();
+      return u.globalRole != null ? u.globalRole : null;
+    }
+
+    function rolesValue() {
+      let u = userData();
+      return u.roles is list ? u.roles : [];
+    }
+
+    function hasAnyRole(required) {
+      return (roleValue() != null && required.hasAny([roleValue()]))
+        || (globalRoleValue() != null && required.hasAny([globalRoleValue()]))
+        || rolesValue().hasAny(required);
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && (
+        request.auth.token.super_admin == true
+        || request.auth.token.role == 'super_admin'
+        || request.auth.token.role == 'superAdmin'
+        || (request.auth.token.roles is list && request.auth.token.roles.hasAny(['super_admin', 'superAdmin']))
+        || globalRoleValue() in ['super_admin', 'superAdmin']
+        || hasAnyRole(['super_admin', 'superAdmin'])
+      );
+    }
+
+    function isOrgStaff() {
+      return signedIn() && hasAnyRole(['org_admin', 'orgAdmin', 'agent', 'admin', 'staff']);
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || isOrgStaff();
+    }
+
+    function myTenantId() {
+      let u = userData();
+      return u.tenantId != null
+        ? u.tenantId
+        : (u.orgId != null ? u.orgId : u.organizationId);
+    }
+
+    function tenantOf(data) {
+      return data.tenantId != null
+        ? data.tenantId
+        : (data.orgId != null ? data.orgId : data.organizationId);
+    }
+
+    function sameTenant(data) {
+      return signedIn()
+        && myTenantId() != null
+        && tenantOf(data) != null
+        && myTenantId() == tenantOf(data);
+    }
+
+    function canReadOwnedOrTenant(data) {
+      return signedIn() && (
+        isSuperAdmin()
+        || (sameTenant(data) && isOrgStaff())
+        || isOwner(data.userId)
+        || isOwner(data.ownerUid)
+        || isOwner(data.createdByUid)
+      );
+    }
+
+    function canWriteOwnedOrTenant(data) {
+      return signedIn() && (
+        isSuperAdmin()
+        || (sameTenant(data) && isOrgStaff())
+        || isOwner(data.userId)
+        || isOwner(data.ownerUid)
+        || isOwner(data.createdByUid)
+      );
+    }
+
+    function orgStaffCanCreateOrganization(data) {
+      return isOrgStaff()
+        && sameTenant(data)
+        && (!('emailFromVerified' in data) || data.emailFromVerified == false)
+        && (!('allowCustomFrom' in data) || data.allowCustomFrom == false)
+        && (!('customDomainStatus' in data) || data.customDomainStatus != 'verified');
+    }
+
+    function orgStaffCanUpdateOrganization() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isOrgStaff()
+        && sameTenant(request.resource.data)
+        && tenantOf(request.resource.data) == tenantOf(resource.data)
+        && (
+          !changed.hasAny(['emailFromVerified', 'allowCustomFrom'])
+          || (
+            request.resource.data.emailFromVerified == false
+            && request.resource.data.allowCustomFrom == false
+          )
+        )
+        && (
+          !changed.hasAny(['customDomainStatus'])
+          || request.resource.data.customDomainStatus != 'verified'
+        )
+        && (
+          !changed.hasAny(['customDomain'])
+          || !('customDomainStatus' in request.resource.data)
+          || request.resource.data.customDomainStatus != 'verified'
+        )
+        && (
+          !changed.hasAny(['emailFrom'])
+          || !('emailFromVerified' in request.resource.data)
+          || request.resource.data.emailFromVerified == false
+        );
+    }
+
+    // Client-owned create helper.
+    // More permissive than sameTenant() for first-run client flows where the user
+    // document or tenant context may not be hydrated yet, while still requiring
+    // the payload to be owned by the authenticated user.
+    function ownerTenantCompatible(data) {
+      return tenantOf(data) == null
+        || !userExists()
+        || myTenantId() == null
+        || tenantOf(data) == myTenantId();
+    }
+
+    function ownerCreateAllowed(data) {
+      return signedIn()
+        && ownerTenantCompatible(data)
+        && (
+          isOwner(data.userId)
+          || isOwner(data.ownerUid)
+          || isOwner(data.requesterUid)
+          || isOwner(data.createdByUid)
+        );
+    }
+
+    function ticketOwnedByMe(data) {
+      return signedIn() && (
+        isOwner(data.userId)
+        || isOwner(data.ownerUid)
+        || isOwner(data.requesterUid)
+        || isOwner(data.createdByUid)
+      );
+    }
+
+    function canReadTicket(ticketId) {
+      return exists(/databases/$(database)/documents/tickets/$(ticketId))
+        && (
+          isSuperAdmin()
+          || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/tickets/$(ticketId)).data))
+          || ticketOwnedByMe(get(/databases/$(database)/documents/tickets/$(ticketId)).data)
+        );
+    }
+
+    function canReadDossierByReference(dossierId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/dossiers/$(dossierId))
+        && (
+          isSuperAdmin()
+          || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/dossiers/$(dossierId)).data))
+          || isOwner(get(/databases/$(database)/documents/dossiers/$(dossierId)).data.ownerUid)
+          || isOwner(get(/databases/$(database)/documents/dossiers/$(dossierId)).data.userId)
+        );
+    }
+
+    function isPrivilegedRolePayload(data) {
+      return (data.role != null && ['super_admin', 'superAdmin', 'org_admin', 'orgAdmin', 'agent', 'admin', 'staff', 'reviewer'].hasAny([data.role]))
+        || (data.roles is list && data.roles.hasAny(['super_admin', 'superAdmin', 'org_admin', 'orgAdmin', 'agent', 'admin', 'staff', 'reviewer']))
+        || data.globalRole == 'admin';
+    }
+
+    // -------------------------------------------------------------------
+    // Phase 2 helpers — diff-based field protection
+    // -------------------------------------------------------------------
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).changedKeys();
+    }
+
+    function onlyChanged(allowed) {
+      return changedKeys().hasOnly(allowed);
+    }
+
+    function noneChanged(forbidden) {
+      return !changedKeys().hasAny(forbidden);
+    }
+
+    function tenantUnchanged() {
+      return request.resource.data.tenantId == resource.data.tenantId
+        && (!('orgId' in resource.data) || request.resource.data.orgId == resource.data.orgId);
+    }
+
+    function ownerUnchanged() {
+      return (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid)
+        && (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId)
+        && (!('createdByUid' in resource.data) || request.resource.data.createdByUid == resource.data.createdByUid);
+    }
+
+    function dossierExists(dossierId) {
+      return exists(/databases/$(database)/documents/dossiers/$(dossierId));
+    }
+
+    function dossierData(dossierId) {
+      return get(/databases/$(database)/documents/dossiers/$(dossierId)).data;
+    }
+
+    function isDossierOwner(dossierId) {
+      return dossierExists(dossierId)
+        && (isOwner(dossierData(dossierId).ownerUid) || isOwner(dossierData(dossierId).userId));
+    }
+
+    function canReadDossier(dossierId) {
+      return signedIn() && dossierExists(dossierId) && (
+        isSuperAdmin()
+        || (sameTenant(dossierData(dossierId)) && isOrgStaff())
+        || isDossierOwner(dossierId)
+      );
+    }
+
+    function notificationOwner(data) {
+      return isOwner(data.recipientUid) || isOwner(data.userId);
+    }
+
+    function notificationTenantAllowed(data) {
+      return tenantOf(data) == null || sameTenant(data);
+    }
+
+    function canWriteDossier(dossierId) {
+      return signedIn() && dossierExists(dossierId) && (
+        isSuperAdmin()
+        || (sameTenant(dossierData(dossierId)) && isOrgStaff())
+        || isDossierOwner(dossierId)
+      );
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (
+        isOwner(userId)
+        || isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+
+      allow create: if signedIn() && (
+        (isOwner(userId) && !isPrivilegedRolePayload(request.resource.data))
+        || isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.orgId == resource.data.orgId
+          && request.resource.data.organizationId == resource.data.organizationId
+        )
+        || (
+          isOwner(userId)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'phoneNumber',
+            'locale',
+            'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if isSuperAdmin();
+
+      match /enrollments/{courseId} {
+        allow read, write: if isOwner(userId) || isSuperAdmin() || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/users/$(userId)).data));
+      }
+
+      match /progress/{courseId} {
+        allow read, write: if isOwner(userId) || isSuperAdmin() || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/users/$(userId)).data));
+      }
+
+      // Phase 2 : sous-doc canonique users/{uid}/profile/main
+      match /profile/{slot} {
+        allow read: if isOwner(userId) || isSuperAdmin() || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/users/$(userId)).data));
+        allow create, update: if isOwner(userId) || isSuperAdmin() || (isOrgStaff() && sameTenant(get(/databases/$(database)/documents/users/$(userId)).data));
+        allow delete: if isSuperAdmin();
+      }
+
+      // Lot C — brouillons d'audit wizard premium.
+      // Path : users/{uid}/auditDrafts/{auditId}
+      // Owner-only en lecture/écriture. Immutable une fois soumis.
+      // Aucune écriture staff/admin : un draft = espace privé du client tant que non soumis.
+      // À la soumission, un service serveur (Cloud Function ou repository) crée les entités
+      // canoniques (Dossier, DossierDocument, Checklist) côté admin SDK.
+      match /auditDrafts/{auditId} {
+        allow read: if isOwner(userId) || isSuperAdmin();
+
+        // L'owner peut créer son draft, en posant uniquement status='draft'.
+        // ownerUid doit correspondre à lui-même, status submittedAt verrouillés.
+        allow create: if isOwner(userId)
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.status == 'draft'
+          && (!('submittedAt' in request.resource.data) || request.resource.data.submittedAt == null);
+
+        // Update :
+        //  - tant que status == 'draft' : owner peut tout muter sauf passer à 'submitted' s'il a déjà ce status.
+        //  - status peut passer 'draft' → 'submitted' ou 'draft' → 'abandoned'.
+        //  - une fois 'submitted' ou 'abandoned' : strictement immutable côté client.
+        allow update: if isOwner(userId)
+          && resource.data.status == 'draft'
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.status in ['draft', 'submitted', 'abandoned'];
+
+        // L'owner peut supprimer son draft uniquement s'il n'a pas encore été soumis.
+        allow delete: if (isOwner(userId) && resource.data.status != 'submitted')
+          || isSuperAdmin();
+      }
+    }
+
+    match /organizations/{orgId} {
+      allow read: if signedIn() && (isSuperAdmin() || sameTenant(resource.data) || myTenantId() == orgId);
+      allow create: if signedIn() && (isSuperAdmin() || orgStaffCanCreateOrganization(request.resource.data));
+      allow update: if signedIn() && (isSuperAdmin() || orgStaffCanUpdateOrganization());
+      allow delete: if isSuperAdmin();
+    }
+
+    match /orgMembers/{memberId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || isOwner(resource.data.uid)
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+      allow create, update, delete: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+    }
+
+    match /dossiers/{dossierId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (
+          sameTenant(request.resource.data)
+          && (
+            isOrgStaff()
+            || isOwner(request.resource.data.ownerUid)
+            || isOwner(request.resource.data.userId)
+          )
+        )
+        || ownerCreateAllowed(request.resource.data)
+      );
+
+      allow update: if canWriteOwnedOrTenant(resource.data)
+        && (
+          isSuperAdmin()
+          || (
+            request.resource.data.tenantId == resource.data.tenantId
+            && request.resource.data.orgId == resource.data.orgId
+            && request.resource.data.organizationId == resource.data.organizationId
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.userId == resource.data.userId
+          )
+        );
+
+      allow delete: if isSuperAdmin() || (sameTenant(resource.data) && isOrgStaff());
+
+      match /documents/{docId} {
+        allow read: if canReadDossier(dossierId)
+          || canReadOwnedOrTenant(resource.data);
+
+        // Client document upload fallback.
+        // Needed for legacy dossiers and partially-created document rows where
+        // the parent dossier or previous resource may not contain enough tenant
+        // metadata for stricter checks. The incoming payload must still be
+        // owned and uploaded by the authenticated user, and clients can only
+        // submit documents for review, never approve/reject them.
+        allow create, update: if signedIn()
+          && request.resource.data.dossierId == dossierId
+          && request.resource.data.status == 'uploaded'
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && (
+            request.resource.data.ownerUid == request.auth.uid
+            || request.resource.data.userId == request.auth.uid
+            || request.resource.data.createdByUid == request.auth.uid
+          )
+          && request.resource.data.reviewerUid == null
+          && request.resource.data.reviewNotes == null;
+
+        allow create: if canWriteDossier(dossierId)
+          && (
+            isSuperAdmin()
+            || (sameTenant(dossierData(dossierId)) && isOrgStaff())
+            || (
+              isDossierOwner(dossierId)
+              && request.resource.data.status == 'uploaded'
+              && request.resource.data.uploadedByUid == request.auth.uid
+              && request.resource.data.reviewerUid == null
+              && request.resource.data.reviewNotes == null
+            )
+            // Lot G — owner peut créer un document `requested` provenant
+            // du wizard d'audit (préparation de la checklist canonique).
+            // Aucun fichier n'est encore attaché : storagePath/fileName doivent
+            // rester nuls et le statut figé à 'requested' avec requestSource
+            // 'audit_wizard'. Le client ne peut PAS approve/reject.
+            || (
+              isDossierOwner(dossierId)
+              && request.resource.data.status == 'requested'
+              && request.resource.data.requestSource == 'audit_wizard'
+              && request.resource.data.uploadedByUid == null
+              && request.resource.data.storagePath == null
+              && request.resource.data.fileName == null
+              && request.resource.data.reviewerUid == null
+              && request.resource.data.reviewNotes == null
+              && request.resource.data.rejectionReason == null
+              && request.resource.data.ownerUid == request.auth.uid
+            )
+          );
+        allow create: if ownerCreateAllowed(request.resource.data)
+          && request.resource.data.dossierId == dossierId
+          && request.resource.data.status == 'uploaded'
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.reviewerUid == null
+          && request.resource.data.reviewNotes == null;
+        allow create: if signedIn()
+          && request.resource.data.dossierId == dossierId
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.status == 'uploaded'
+          && request.resource.data.reviewerUid == null
+          && request.resource.data.reviewNotes == null
+          && request.resource.data.rejectionReason == null;
+
+        // Owner peut uniquement re-uploader (changer fileName/storagePath, status->'uploaded')
+        // si le document avait été 'requested' ou 'rejected'. Il ne peut JAMAIS approve/reject.
+        allow update: if canWriteDossier(dossierId)
+          && (
+            isSuperAdmin()
+            || (sameTenant(dossierData(dossierId)) && isOrgStaff())
+            || (
+              isDossierOwner(dossierId)
+              && request.resource.data.uploadedByUid == request.auth.uid
+              && request.resource.data.status == 'uploaded'
+              && ['requested', 'rejected', 'uploaded', 'expired'].hasAny([resource.data.status])
+              && tenantUnchanged()
+              && ownerUnchanged()
+              && noneChanged(['reviewerUid', 'reviewNotes'])
+              && (
+                request.resource.data.rejectionReason == resource.data.rejectionReason
+                || (
+                  resource.data.status == 'rejected'
+                  && request.resource.data.rejectionReason == null
+                )
+              )
+            )
+          );
+        allow update: if canWriteOwnedOrTenant(resource.data)
+          && request.resource.data.dossierId == resource.data.dossierId
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.status == 'uploaded'
+          && ['requested', 'rejected', 'uploaded', 'expired'].hasAny([resource.data.status])
+          && noneChanged(['reviewerUid', 'reviewNotes'])
+          && (
+            request.resource.data.rejectionReason == resource.data.rejectionReason
+            || (
+              resource.data.status == 'rejected'
+              && request.resource.data.rejectionReason == null
+            )
+          );
+        allow update: if signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.dossierId == resource.data.dossierId
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.status == 'uploaded'
+          && ['requested', 'rejected', 'uploaded', 'expired'].hasAny([resource.data.status])
+          && noneChanged(['reviewerUid', 'reviewNotes'])
+          && (
+            request.resource.data.rejectionReason == resource.data.rejectionReason
+            || (
+              resource.data.status == 'rejected'
+              && request.resource.data.rejectionReason == null
+            )
+          );
+        allow update: if signedIn()
+          && request.resource.data.dossierId == dossierId
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.status == 'uploaded'
+          && request.resource.data.reviewerUid == null
+          && request.resource.data.reviewNotes == null;
+
+        allow delete: if isSuperAdmin() || (sameTenant(dossierData(dossierId)) && isOrgStaff());
+      }
+
+      match /timeline/{eventId} {
+        allow read: if canReadDossier(dossierId);
+        allow create: if canWriteDossier(dossierId);
+        allow update, delete: if isSuperAdmin() || (sameTenant(dossierData(dossierId)) && isOrgStaff());
+      }
+
+      match /tasks/{taskId} {
+        allow read, create, update: if canWriteDossier(dossierId);
+        allow delete: if isSuperAdmin() || (sameTenant(dossierData(dossierId)) && isOrgStaff());
+      }
+    }
+
+    match /travelBookings/{bookingId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+
+      // Le client peut créer une demande mais ne peut JAMAIS fixer un prix ou un statut autre que 'requested'
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && (sameTenant(request.resource.data) || request.resource.data.tenantId == null))
+        || (
+          isOwner(request.resource.data.createdByUid)
+          && request.resource.data.status == 'requested'
+          && (
+            !('flight' in request.resource.data) || request.resource.data.flight == null
+              || (request.resource.data.flight.priceUsd == null && request.resource.data.flight.carrier == null)
+          )
+          && (
+            !('hotel' in request.resource.data) || request.resource.data.hotel == null
+              || (request.resource.data.hotel.priceUsd == null && request.resource.data.hotel.hotelName == null)
+          )
+        )
+      );
+
+      // Staff/admin peuvent tout modifier (cotation, statut, assignation).
+      // Owner ne peut que passer status à 'cancelled' tant qu'il n'est pas confirmé.
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (sameTenant(resource.data) && isOrgStaff() && tenantUnchanged() && ownerUnchanged())
+        || (
+          isOwner(resource.data.createdByUid)
+          && tenantUnchanged()
+          && ownerUnchanged()
+          && resource.data.status != 'confirmed'
+          && request.resource.data.status == 'cancelled'
+          && onlyChanged(['status', 'updatedAt', 'updatedBy', 'notes'])
+        )
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /courses/{courseId} {
+      allow read: if resource.data.visibility == 'public'
+        || (signedIn() && sameTenant(resource.data))
+        || isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(request.resource.data));
+    }
+
+    match /liveSessions/{sessionId} {
+      allow read: if resource.data.visibility == 'public'
+        || (signedIn() && sameTenant(resource.data))
+        || isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(request.resource.data));
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOwner(request.resource.data.userId)
+          && ownerTenantCompatible(request.resource.data)
+          && request.resource.data.status in ['enrolled', 'completed', 'cancelled']
+        )
+        || (
+          sameTenant(request.resource.data)
+          && (
+            isOrgStaff()
+            || isOwner(request.resource.data.userId)
+          )
+        )
+      );
+      allow update, delete: if signedIn() && (
+        isSuperAdmin()
+        || (sameTenant(resource.data) && isOrgStaff())
+        || isOwner(resource.data.userId)
+      );
+    }
+
+    match /tickets/{ticketId} {
+      allow create: if signedIn() && (
+        ownerCreateAllowed(request.resource.data)
+        || isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow read: if signedIn() && (
+        ticketOwnedByMe(resource.data)
+        || isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+        || (
+          ticketOwnedByMe(resource.data)
+          && tenantUnchanged()
+          && (
+            onlyChanged(['lastMessageAt', 'updatedAt'])
+            || onlyChanged(['lastMessageAt', 'updatedAt', 'lastMessageBy', 'unreadByStaff', 'unreadByUser'])
+          )
+        )
+      );
+
+      allow delete: if isSuperAdmin() || (isOrgStaff() && sameTenant(resource.data));
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && canReadTicket(ticketId);
+        allow create: if signedIn()
+          && canReadTicket(ticketId)
+          && request.resource.data.ticketId == ticketId
+          && request.resource.data.authorUid == request.auth.uid;
+        allow update, delete: if isSuperAdmin()
+          || (isOrgStaff() && canReadTicket(ticketId));
+      }
+    }
+
+    match /caseVideoSessions/{sessionId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+        || isOwner(resource.data.ownerUid)
+        || isOwner(resource.data.caseManagerUid)
+      );
+      allow create, update, delete: if false;
+
+      match /events/{eventId} {
+        allow read: if signedIn()
+          && exists(/databases/$(database)/documents/caseVideoSessions/$(sessionId))
+          && (
+            isSuperAdmin()
+            || (
+              isOrgStaff()
+              && sameTenant(get(/databases/$(database)/documents/caseVideoSessions/$(sessionId)).data)
+            )
+            || isOwner(get(/databases/$(database)/documents/caseVideoSessions/$(sessionId)).data.ownerUid)
+            || isOwner(get(/databases/$(database)/documents/caseVideoSessions/$(sessionId)).data.caseManagerUid)
+          );
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /payments/{paymentId} {
+      // Le client ne peut créer qu'avec status='pending' et sans pré-marquer 'paid'.
+      // Toute mutation paid/failed doit venir d'une Cloud Function avec Admin SDK (qui bypass les rules).
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+        || (
+          (isOwner(request.resource.data.ownerUid) || isOwner(request.resource.data.userId))
+          && request.resource.data.status == 'pending'
+          && request.resource.data.paidAt == null
+          && request.resource.data.failedAt == null
+        )
+      );
+
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+        || isOwner(resource.data.ownerUid)
+        || isOwner(resource.data.userId)
+      );
+
+      // Aucun client/staff ne peut modifier amount/status/provider* depuis le SDK Web.
+      // Seul super_admin peut faire un rapprochement manuel (manualReference).
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && tenantUnchanged()
+          && ownerUnchanged()
+          && noneChanged(['amountUsd', 'amountLocal', 'currency', 'status', 'provider', 'providerSessionId', 'providerIntentId', 'paidAt', 'failedAt'])
+        )
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      // Lecture : super-admin global, ou org-admin/staff sur son tenant
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+
+      // Création : super-admin, staff (tenant), ou tout user authentifié pour ses propres actions (actor == self)
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && (request.resource.data.tenantId == myTenantId() || request.resource.data.tenantId == null))
+        || (
+          request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.status == 'recorded'
+        )
+      );
+
+      // IMMUTABLE — aucun update ni delete possible, même super-admin
+      allow update, delete: if false;
+    }
+
+    match /agent_reports/{reportId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_recommendations/{recommendationId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_tasks/{taskId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_notifications/{notificationId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_actions/{actionId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_audit_logs/{logId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_metrics/{metricId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /agent_settings/{settingsId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow delete: if false;
+    }
+
+    match /marketingCampaigns/{campaignId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && sameTenant(request.resource.data)
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.orgId == resource.data.orgId
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /marketingConnectors/{connectorId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow delete: if false;
+    }
+
+    match /marketingPublishJobs/{jobId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /marketingCalendarEntries/{entryId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && sameTenant(request.resource.data)
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.orgId == resource.data.orgId
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /marketingEvents/{eventId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /contentArticles/{articleId} {
+      allow read: if (
+        resource.data.status == 'published'
+        && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)
+      ) || isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && sameTenant(request.resource.data)
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.orgId == resource.data.orgId
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /newsletterSubscribers/{subscriberId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /newsletterCampaigns/{campaignId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          isOrgStaff()
+          && sameTenant(resource.data)
+          && sameTenant(request.resource.data)
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.orgId == resource.data.orgId
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /contentAgentRuns/{runId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    match /mail/{mailId} {
+      allow read, write: if false;
+    }
+
+    // Journal d'envoi email (écriture serveur uniquement via Admin SDK).
+    match /emailLog/{logId} {
+      allow read: if isSuperAdmin() || (signedIn() && isOrgStaff() && sameTenant(resource.data));
+      allow create, update, delete: if false;
+    }
+
+    // Messagerie directe admin <-> user. Création/écriture via callable Cloud Function
+    // (Admin SDK bypass), seules les lectures sont autorisées aux participants.
+    match /directThreads/{threadId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (resource.data.participants is list && request.auth.uid in resource.data.participants)
+      );
+      allow create, update, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && (
+          isSuperAdmin()
+          || (get(/databases/$(database)/documents/directThreads/$(threadId)).data.participants is list
+              && request.auth.uid in get(/databases/$(database)/documents/directThreads/$(threadId)).data.participants)
+        );
+        allow create, update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------
+    // Phase 2 \u2014 nouvelles collections canoniques
+    // -------------------------------------------------------------------
+
+    // Compatibility path for older clients that still write audit drafts at
+    // root level instead of users/{uid}/auditDrafts/{id}.
+    match /auditDrafts/{draftId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+      allow create: if ownerCreateAllowed(request.resource.data);
+      allow update: if canWriteOwnedOrTenant(resource.data)
+        && resource.data.status == 'draft'
+        && tenantUnchanged()
+        && ownerUnchanged()
+        && request.resource.data.status in ['draft', 'submitted', 'abandoned'];
+      allow delete: if isSuperAdmin()
+        || (canWriteOwnedOrTenant(resource.data) && resource.data.status != 'submitted');
+    }
+
+    // Compatibility path for generic/root documents. The active vault uses
+    // dossiers/{dossierId}/documents/{docId}, but this keeps legacy flows usable.
+    match /documents/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+      allow create: if isAdmin() || ownerCreateAllowed(request.resource.data);
+      allow update: if isAdmin()
+        || (
+          canWriteOwnedOrTenant(resource.data)
+          && tenantUnchanged()
+          && ownerUnchanged()
+          && (
+            !(['approved', 'rejected'].hasAny([resource.data.status]))
+            || request.resource.data.status == 'uploaded'
+          )
+        );
+      allow delete: if isSuperAdmin() || (isOrgStaff() && sameTenant(resource.data));
+    }
+
+    match /documentRequests/{reqId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+      // Seul staff/admin peut demander une pi\u00e8ce
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data) && tenantUnchanged() && ownerUnchanged())
+        || (
+          // Owner peut marquer 'fulfilled' en y attachant un docId
+          (isOwner(resource.data.ownerUid) || isOwner(resource.data.userId))
+          && tenantUnchanged()
+          && ownerUnchanged()
+          && request.resource.data.status == 'fulfilled'
+          && onlyChanged(['status', 'fulfilledByDocId', 'updatedAt', 'updatedBy'])
+        )
+      );
+      allow delete: if isSuperAdmin() || (sameTenant(resource.data) && isOrgStaff());
+    }
+
+    match /checklists/{checklistId} {
+      allow read: if canReadOwnedOrTenant(resource.data)
+        || canReadDossierByReference(resource.data.dossierId);
+
+      // Lot C — option B : owner peut créer sa propre checklist (audit wizard) avec
+      // une payload restreinte. Update reste staff/admin uniquement.
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+        || (
+          ownerCreateAllowed(request.resource.data)
+          && request.resource.data.status == 'in_progress'
+          && request.resource.data.completed == 0
+          && request.resource.data.completionRate == 0
+          && request.resource.data.dossierId is string
+          && request.resource.data.items is list
+        )
+      );
+
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data) && tenantUnchanged() && ownerUnchanged())
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /serviceRequests/{srId} {
+      allow read: if canReadOwnedOrTenant(resource.data);
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(request.resource.data))
+        || (
+          (isOwner(request.resource.data.ownerUid) || isOwner(request.resource.data.userId))
+          && request.resource.data.status == 'requested'
+          && request.resource.data.quotedAmountUsd == null
+          && request.resource.data.quotedAt == null
+          && request.resource.data.quotedByUid == null
+          && request.resource.data.assignedAgentUid == null
+        )
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data) && tenantUnchanged() && ownerUnchanged())
+        || (
+          // Owner peut annuler ou accepter le devis, mais pas modifier le quote
+          (isOwner(resource.data.ownerUid) || isOwner(resource.data.userId))
+          && tenantUnchanged()
+          && ownerUnchanged()
+          && noneChanged(['quotedAmountUsd', 'quotedAt', 'quotedByUid', 'assignedAgentUid', 'internalNotes'])
+          && request.resource.data.status in ['cancelled', 'accepted', 'requested']
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /services/{serviceId} {
+      // Catalogue : lecture publique si visibility=public
+      allow read: if resource.data.visibility == 'public'
+        || (signedIn() && sameTenant(resource.data))
+        || isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin()
+        || (signedIn() && isOrgStaff() && sameTenant(request.resource.data));
+    }
+
+    match /countries/{code} {
+      // R\u00e9f\u00e9rentiel public, modifiable par super-admin uniquement
+      allow read: if true;
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /programs/{programId} {
+      // Catalogue formations \u2014 m\u00eame mod\u00e8le que services
+      allow read: if resource.data.visibility == 'public'
+        || (signedIn() && sameTenant(resource.data))
+        || isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin()
+        || (signedIn() && isOrgStaff() && sameTenant(request.resource.data));
+    }
+
+    match /systemSettings/{key} {
+      // Feature flags \u2014 lecture pour tout user authentifi\u00e9, \u00e9criture super-admin only
+      allow read: if signedIn();
+      allow create, update, delete: if isSuperAdmin();
+      // Sous-collections (ex: featureFlags/items) — même politique
+      match /{subColl}/{itemId} {
+        allow read: if signedIn();
+        allow create, update, delete: if isSuperAdmin();
+      }    }
+
+    // -------------------------------------------------------------------
+    match /sygepecLeads/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecClientProfiles/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecCases/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecAuditResponses/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecDocumentChecklists/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecTimeline/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+
+    // -------------------------------------------------------------------
+    // Jobs (offres d'emploi internationales) — création réservée aux admins
+    // -------------------------------------------------------------------
+    function isJobsAdmin() {
+      return signedIn() && (
+        isSuperAdmin()
+        || hasAnyRole(['org_admin', 'orgAdmin', 'admin', 'agent', 'staff', 'owner'])
+      );
+    }
+
+    match /jobs/{jobId} {
+      // Listing :
+      // - admins : pipeline complet ;
+      // - candidats : uniquement les offres publiées et ouvertes, avec requête
+      //   contrainte côté client (isPublished == true, status == 'open').
+      allow list: if isJobsAdmin()
+        || (resource.data.isPublished == true && resource.data.status == 'open');
+
+      // Lecture détail : offres publiées visibles publiquement ;
+      // brouillons / fermées visibles seulement aux admins du tenant ou super-admin.
+      allow get: if (
+        isSuperAdmin()
+        || (resource.data.isPublished == true && resource.data.status == 'open')
+        || (isJobsAdmin() && sameTenant(resource.data))
+      );
+
+      // Création : admins uniquement. Le postedByUid doit correspondre à l'auteur.
+      allow create: if isJobsAdmin()
+        && request.resource.data.postedByUid == request.auth.uid
+        && request.resource.data.tenantId is string
+        && request.resource.data.title is string
+        && (
+          isSuperAdmin()
+          || sameTenant(request.resource.data)
+        );
+
+      // Mise à jour : admins du même tenant ou super-admin. Tenant immuable.
+      allow update: if isJobsAdmin()
+        && (
+          isSuperAdmin()
+          || (sameTenant(resource.data) && tenantUnchanged())
+        );
+
+      allow delete: if isSuperAdmin()
+        || (isJobsAdmin() && sameTenant(resource.data));
+
+      // Candidatures : sous-collection /jobs/{jobId}/applications/{appId}
+      match /applications/{appId} {
+        allow list: if signedIn() && isJobsAdmin();
+
+        allow get: if signedIn() && (
+          isSuperAdmin()
+          || isOwner(resource.data.applicantUid)
+          || isOwner(resource.data.userId)
+          || isOwner(resource.data.ownerUid)
+          || (isJobsAdmin() && sameTenant(resource.data))
+        );
+
+        // Tout utilisateur connecté peut postuler à une offre publiée
+        // pour son propre compte ; statut initial verrouillé à 'submitted'.
+        allow create: if signedIn()
+          && request.resource.data.applicantUid == request.auth.uid
+          && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid)
+          && (!('ownerUid' in request.resource.data) || request.resource.data.ownerUid == request.auth.uid)
+          && request.resource.data.jobId == jobId
+          && request.resource.data.status == 'submitted'
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && get(/databases/$(database)/documents/jobs/$(jobId)).data.isPublished == true
+          && get(/databases/$(database)/documents/jobs/$(jobId)).data.status == 'open'
+          && request.resource.data.tenantId == get(/databases/$(database)/documents/jobs/$(jobId)).data.tenantId;
+
+        // Seuls les admins peuvent muter le statut / notes internes.
+        allow update: if signedIn() && (
+          isSuperAdmin()
+          || (isJobsAdmin() && sameTenant(resource.data))
+        );
+
+        allow delete: if isSuperAdmin();
+      }
+    }
+
+    // Collection group support for admin job hubs querying every
+    // /jobs/{jobId}/applications/{appId} document across the marketplace.
+    match /{path=**}/applications/{appId} {
+      allow list: if signedIn() && (
+        isJobsAdmin()
+        || isOwner(resource.data.applicantUid)
+        || isOwner(resource.data.userId)
+        || isOwner(resource.data.ownerUid)
+      );
+
+      allow get: if signedIn() && (
+        isSuperAdmin()
+        || isOwner(resource.data.applicantUid)
+        || isOwner(resource.data.userId)
+        || isOwner(resource.data.ownerUid)
+        || (isJobsAdmin() && sameTenant(resource.data))
+      );
+
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (isJobsAdmin() && sameTenant(resource.data))
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /sygepecClientDocuments/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecTrainingReferrals/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecTravelReadiness/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecFlightRequests/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+    match /sygepecAccommodationRequests/{docId} {
+      allow read: if canReadOwnedOrTenant(resource.data) || isSuperAdmin();
+      allow create, update, delete: if canWriteOwnedOrTenant(request.resource.data) || isSuperAdmin();
+    }
+
+    match /formData/{userId} {
+      allow read, create, update, delete: if isOwner(userId) || isSuperAdmin() || isOrgStaff();
+    }
+
+    match /email_outbox/{mailId} {
+      allow read, write: if false;
+    }
+
+    match /notification_events/{eventId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /notification_preferences/{preferenceId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || isOwner(resource.data.uid)
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || isOwner(request.resource.data.uid)
+        || (isOrgStaff() && sameTenant(request.resource.data))
+      );
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || isOwner(resource.data.uid)
+        || (isOrgStaff() && sameTenant(resource.data))
+      ) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /auth_events/{eventId} {
+      allow create: if signedIn()
+        && isOwner(request.resource.data.uid)
+        && ownerTenantCompatible(request.resource.data);
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+        || isOwner(resource.data.uid)
+      );
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && (
+        isSuperAdmin()
+        || (notificationOwner(resource.data) && notificationTenantAllowed(resource.data))
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+      allow create: if false;
+      allow update: if signedIn() && (
+        isSuperAdmin()
+        || (
+          notificationOwner(resource.data)
+          && notificationTenantAllowed(resource.data)
+          && tenantOf(request.resource.data) == tenantOf(resource.data)
+          && (!('recipientUid' in resource.data) || request.resource.data.recipientUid == resource.data.recipientUid)
+          && (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'read',
+            'readAt',
+            'status',
+            'updatedAt'
+          ])
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow create: if signedIn() && request.resource.data.participants.hasAny([request.auth.uid]);
+      allow read, update, delete: if signedIn() && (
+        resource.data.participants.hasAny([request.auth.uid])
+        || isSuperAdmin()
+        || (isOrgStaff() && sameTenant(resource.data))
+      );
+
+      match /messages/{messageId} {
+        allow create: if signedIn() && (
+          request.resource.data.senderId == request.auth.uid
+          || isSuperAdmin()
+          || isOrgStaff()
+        );
+        allow read: if signedIn() && (
+          resource.data.senderId == request.auth.uid
+          || resource.data.receiverId == request.auth.uid
+          || isSuperAdmin()
+          || isOrgStaff()
+        );
+        allow update, delete: if signedIn() && (
+          resource.data.senderId == request.auth.uid
+          || isSuperAdmin()
+          || isOrgStaff()
+        );
+      }
+
+      match /typingStatus/{uid} {
+        allow create, update, delete: if isOwner(uid) || isSuperAdmin() || isOrgStaff();
+        allow read: if signedIn() && (uid == request.auth.uid || isSuperAdmin() || isOrgStaff());
+      }
+    }
+
+    // Add inside service cloud.firestore / databases/{database}/documents.
+    // This block is intentionally isolated from the existing SYGEPEC collections.
+    // Signed in and not blocked. A block (taxAccountBlocks/{uid}, written only by the server
+    // for the general admin) ends the app session; this closes direct access with the
+    // account's own token too, since the Firebase account itself stays enabled.
+    function taxSignedIn() {
+      return request.auth != null
+        && !exists(/databases/$(database)/documents/taxAccountBlocks/$(request.auth.uid));
+    }
+
+    function taxUser() {
+      return get(/databases/$(database)/documents/taxUsers/$(request.auth.uid)).data;
+    }
+
+    function taxPreparer() {
+      return taxSignedIn()
+        && exists(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+        && taxUser().tenantId == 'perry-tax-pro'
+        && taxUser().role == 'PREPARER';
+    }
+
+    // The general admin: a preparer holding PLATFORM_ADMIN.
+    function taxGeneralAdmin() {
+      return taxPreparer()
+        && exists(/databases/$(database)/documents/taxSupportRoles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/taxSupportRoles/$(request.auth.uid)).data.tenantId == 'perry-tax-pro'
+        && get(/databases/$(database)/documents/taxSupportRoles/$(request.auth.uid)).data.role == 'PLATFORM_ADMIN';
+    }
+
+    function taxClientAccount() {
+      return taxSignedIn()
+        && existsAfter(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/taxUsers/$(request.auth.uid)).data.role == 'CLIENT'
+        && (
+          !getAfter(/databases/$(database)/documents/taxUsers/$(request.auth.uid)).data.keys().hasAny(['accountType'])
+          || getAfter(/databases/$(database)/documents/taxUsers/$(request.auth.uid)).data.accountType == 'TAX'
+        );
+    }
+
+    function taxReturn(returnId) {
+      return get(/databases/$(database)/documents/taxReturns/$(returnId)).data;
+    }
+
+    function canAccessTaxReturn(returnId) {
+      return taxSignedIn()
+        && exists(/databases/$(database)/documents/taxReturns/$(returnId))
+        && taxReturn(returnId).tenantId == 'perry-tax-pro'
+        && (taxReturn(returnId).clientId == request.auth.uid || taxPreparer());
+    }
+
+    match /taxUsers/{uid} {
+      allow get: if taxSignedIn() && (uid == request.auth.uid || taxPreparer());
+      allow list: if taxPreparer();
+      allow create: if taxSignedIn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'role', 'accountType', 'tenantId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'CLIENT'
+        && request.resource.data.accountType in ['TAX', 'BUSINESS']
+        && request.resource.data.tenantId == 'perry-tax-pro';
+      allow update: if taxSignedIn()
+        && uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'updatedAt'])
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.tenantId == resource.data.tenantId;
+      allow delete: if false;
+    }
+
+    // Every preparer reads every file. Changing one takes the assignment or the general admin role.
+    function canEditTaxReturn(returnId) {
+      return taxSignedIn()
+        && exists(/databases/$(database)/documents/taxReturns/$(returnId))
+        && taxReturn(returnId).tenantId == 'perry-tax-pro'
+        && (taxReturn(returnId).clientId == request.auth.uid
+          || (taxPreparer() && (taxReturn(returnId).get('preparerId', null) == request.auth.uid || taxGeneralAdmin())));
+    }
+
+    match /taxReturns/{returnId} {
+      allow get, list: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && (resource.data.clientId == request.auth.uid || taxPreparer());
+      // Clients can reach Firestore directly with their own ID token, so a new return
+      // must start with every preparer-controlled workflow field at its initial value.
+      allow create: if taxSignedIn()
+        && taxClientAccount()
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'clientId', 'clientName', 'clientEmail', 'clientPhone', 'preparerId', 'preparerName',
+          'signatureStatus', 'signatureMethod', 'signatureRequestedAt', 'signedAt',
+          'submissionStatus', 'submissionReference', 'submissionNotes', 'submittedAt', 'acceptedAt',
+          'carryForwardFromReturnId', 'carryForwardFromTaxYear',
+          'taxYear', 'status', 'filingStatus', 'intake', 'docCount', 'createdAt', 'updatedAt'
+        ])
+        && returnId == request.auth.uid + '_' + string(request.resource.data.taxYear)
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.status == 'INTAKE'
+        && request.resource.data.preparerId == null
+        && request.resource.data.get('preparerName', null) == null
+        && request.resource.data.get('signatureStatus', 'NOT_REQUESTED') == 'NOT_REQUESTED'
+        && request.resource.data.get('signedAt', null) == null
+        && request.resource.data.get('submissionStatus', 'NOT_READY') == 'NOT_READY'
+        && request.resource.data.get('submittedAt', null) == null
+        && request.resource.data.get('acceptedAt', null) == null
+        && request.resource.data.get('docCount', 0) == 0
+        && request.resource.data.taxYear is int
+        && request.resource.data.taxYear >= 2020
+        && request.resource.data.taxYear <= 2100;
+      allow update: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && (
+          (taxPreparer()
+            && (resource.data.get('preparerId', null) == request.auth.uid || taxGeneralAdmin())
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['preparerId', 'preparerName']) || taxGeneralAdmin())
+            && request.resource.data.clientId == resource.data.clientId
+            && request.resource.data.tenantId == resource.data.tenantId
+            && request.resource.data.taxYear == resource.data.taxYear
+            && request.resource.data.createdAt == resource.data.createdAt)
+          || (request.auth.uid == resource.data.clientId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['docCount'])
+            && (request.resource.data.docCount == resource.data.docCount + 1
+              || (request.resource.data.docCount == resource.data.docCount - 1
+                && request.resource.data.docCount >= 0
+                && !(resource.data.status in ['FILED', 'ACCEPTED']))))
+          || (
+            resource.data.clientId == request.auth.uid
+            && request.resource.data.clientId == resource.data.clientId
+            && request.resource.data.tenantId == resource.data.tenantId
+            && request.resource.data.taxYear == resource.data.taxYear
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'intake', 'filingStatus', 'status', 'updatedAt'
+            ])
+            && (
+              request.resource.data.status == resource.data.status
+              || (resource.data.status == 'INTAKE' && request.resource.data.status == 'DOCS_PENDING')
+            )
+            // Answers are frozen once Form 8879 is out for signature or the return is filed,
+            // and while the preparer's review has them approved.
+            && (
+              !request.resource.data.diff(resource.data).changedKeys().hasAny(['intake', 'filingStatus'])
+              || (resource.data.status in ['INTAKE', 'DOCS_PENDING', 'IN_REVIEW']
+                && !(resource.data.get('reviewStatus', 'NOT_STARTED') in ['READY_TO_SIGN', 'APPROVED']))
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /taxDocuments/{docId} {
+      allow get, list: if canAccessTaxReturn(resource.data.returnId);
+      allow create: if canEditTaxReturn(request.resource.data.returnId)
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'returnId', 'clientId', 'type', 'filename', 'storagePath', 'mime', 'size', 'uploadedBy', 'createdAt'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.clientId == taxReturn(request.resource.data.returnId).clientId
+        && request.resource.data.uploadedBy == request.auth.uid
+        // Signed Form 8879 and its audit trail are written only by the server identity.
+        && !(request.resource.data.type in ['SIGNED_8879', 'SIGNATURE_AUDIT'])
+        // The record may only point at this return's own Storage folder.
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches(
+          'tax/perry-tax-pro/' + request.resource.data.clientId + '/' + request.resource.data.returnId + '/' + docId + '/[^/]+'
+        );
+      allow update: if false;
+      // Signed Form 8879 and its audit trail must be kept (3 years); nobody deletes them here.
+      allow delete: if canEditTaxReturn(resource.data.returnId)
+        && !(resource.data.type in ['SIGNED_8879', 'SIGNATURE_AUDIT'])
+        && (
+          taxPreparer()
+          || (
+            resource.data.clientId == request.auth.uid
+            && !['FILED', 'ACCEPTED'].hasAny([taxReturn(resource.data.returnId).status])
+          )
+        );
+    }
+
+    match /taxNotes/{noteId} {
+      allow get, list: if canAccessTaxReturn(resource.data.returnId);
+      allow create: if canEditTaxReturn(request.resource.data.returnId)
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.clientId == taxReturn(request.resource.data.returnId).clientId
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'returnId', 'clientId', 'authorId', 'authorName', 'authorRole', 'message', 'createdAt'
+        ])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorRole == taxUser().role
+        && request.resource.data.authorName == taxUser().name
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 4000;
+      allow update, delete: if false;
+    }
+
+    // ---- Tax appointments: availability booking, slot locks, history, settings ----
+
+    function taxMember() {
+      return taxSignedIn()
+        && exists(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+        && taxUser().tenantId == 'perry-tax-pro';
+    }
+
+    function bookingRule(field, fallback) {
+      return exists(/databases/$(database)/documents/taxSettings/booking)
+        ? get(/databases/$(database)/documents/taxSettings/booking).data.get(field, fallback)
+        : fallback;
+    }
+
+    function taxAppointment(appointmentId) {
+      return /databases/$(database)/documents/taxAppointments/$(appointmentId);
+    }
+
+    // Mirrors clientCanChange(): clients act on their own only before the cut-off.
+    function clientChangeWindowOpen() {
+      return resource.data.get('startMs', 0) - request.time.toMillis() > bookingRule('cancelCutoffHours', 24) * 3600000;
+    }
+
+    // Meeting links are https Zoom URLs only, so nothing else can be presented as the meeting.
+    function validMeetingUrl(data) {
+      return data.get('meetingUrl', null) == null
+        || (data.meetingUrl is string
+          && data.meetingUrl.size() <= 500
+          && data.meetingUrl.matches('https://([A-Za-z0-9-]+[.])*(zoom[.]us|zoomgov[.]com)(/[^ ]*)?'));
+    }
+
+    match /taxAppointments/{appointmentId} {
+      allow get, list: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && (resource.data.clientId == request.auth.uid || taxPreparer());
+      allow create: if taxSignedIn()
+        && taxClientAccount()
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'clientId', 'name', 'email', 'phone', 'scheduledAt', 'startMs', 'durationMinutes', 'timeZone',
+          'clientTimeZone', 'type', 'service', 'notes', 'status', 'slotIds', 'rescheduleCount', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.type in ['VIRTUAL', 'IN_PERSON']
+        && request.resource.data.status == 'REQUESTED'
+        && request.resource.data.startMs is int
+        && request.resource.data.startMs > request.time.toMillis()
+        && request.resource.data.durationMinutes is int
+        && request.resource.data.durationMinutes >= 15
+        && request.resource.data.durationMinutes <= 240
+        && request.resource.data.slotIds is list
+        && request.resource.data.slotIds.size() > 0
+        && request.resource.data.slotIds.size() <= 24
+        && request.resource.data.rescheduleCount == 0
+        // The slot locks must be written in the same commit (checked at both ends of the list).
+        && existsAfter(/databases/$(database)/documents/taxAppointmentSlots/$(request.resource.data.slotIds[0]))
+        && existsAfter(/databases/$(database)/documents/taxAppointmentSlots/$(request.resource.data.slotIds[request.resource.data.slotIds.size() - 1]));
+      allow update: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.tenantId == resource.data.tenantId
+        && request.resource.data.clientId == resource.data.clientId
+        && (
+          (taxPreparer()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'confirmedAt', 'scheduledAt', 'startMs', 'durationMinutes', 'timeZone', 'slotIds',
+              'cancelledBy', 'cancelReason', 'assigneeId', 'assigneeName', 'meetingUrl', 'meetingInstructions',
+              'meetingProvider', 'meetingUpdatedAt', 'zoomMeetingId', 'updatedAt'
+            ])
+            && request.resource.data.status in ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED']
+            && validMeetingUrl(request.resource.data))
+          || (resource.data.clientId == request.auth.uid
+            && resource.data.status in ['REQUESTED', 'CONFIRMED']
+            && clientChangeWindowOpen()
+            && (
+              // Cancel: releases every slot.
+              (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'slotIds', 'cancelledBy', 'cancelReason', 'updatedAt'])
+                && request.resource.data.status == 'CANCELLED'
+                && request.resource.data.slotIds.size() == 0
+                && request.resource.data.cancelledBy == 'CLIENT')
+              // Reschedule: goes back to the preparer for confirmation, a limited number of times.
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scheduledAt', 'startMs', 'timeZone', 'slotIds', 'status', 'rescheduleCount', 'updatedAt'])
+                && request.resource.data.status == 'REQUESTED'
+                && request.resource.data.startMs is int
+                && request.resource.data.startMs > request.time.toMillis()
+                && request.resource.data.slotIds.size() > 0
+                && request.resource.data.slotIds.size() <= 24
+                && request.resource.data.rescheduleCount == resource.data.get('rescheduleCount', 0) + 1
+                && request.resource.data.rescheduleCount <= bookingRule('maxReschedules', 3))
+            ))
+        );
+      allow delete: if false;
+    }
+
+    // One document per occupied grid cell and seat, created in the same commit as the
+    // appointment with "must not exist" preconditions; that is what prevents double booking.
+    // They hold no client data, so any portal member may read them to see busy times.
+    match /taxAppointmentSlots/{slotId} {
+      allow get, list: if taxMember();
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'appointmentId', 'cell', 'seat', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.cell is string
+        && request.resource.data.cell.matches('[0-9]{8}T[0-9]{4}Z')
+        && request.resource.data.seat is int
+        && request.resource.data.seat >= 1
+        && request.resource.data.seat <= 10
+        && slotId == request.resource.data.cell + '_s' + string(request.resource.data.seat)
+        && existsAfter(taxAppointment(request.resource.data.appointmentId))
+        && getAfter(taxAppointment(request.resource.data.appointmentId)).data.slotIds.hasAny([slotId])
+        && (taxPreparer() || getAfter(taxAppointment(request.resource.data.appointmentId)).data.clientId == request.auth.uid);
+      allow update: if false;
+      // A client may release only slots their own appointment no longer holds.
+      allow delete: if taxSignedIn()
+        && (taxPreparer()
+          || (get(taxAppointment(resource.data.appointmentId)).data.clientId == request.auth.uid
+            && !getAfter(taxAppointment(resource.data.appointmentId)).data.slotIds.hasAny([slotId])));
+    }
+
+    // Append-only appointment history. Entries marked internal are for staff only.
+    match /taxAppointmentEvents/{eventId} {
+      allow get, list: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && (taxPreparer() || (resource.data.clientId == request.auth.uid && resource.data.visibility == 'client'));
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'appointmentId', 'clientId', 'actorId', 'actorName', 'actorRole', 'action', 'detail', 'visibility', 'channel', 'createdAt'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.actorRole == taxUser().role
+        && request.resource.data.actorName == taxUser().name
+        && request.resource.data.detail is string
+        && request.resource.data.detail.size() <= 500
+        && existsAfter(taxAppointment(request.resource.data.appointmentId))
+        && getAfter(taxAppointment(request.resource.data.appointmentId)).data.clientId == request.resource.data.clientId
+        && (
+          (taxPreparer()
+            && request.resource.data.visibility in ['client', 'internal']
+            && request.resource.data.action in ['CONFIRMED', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'ASSIGNED', 'MEETING_UPDATED', 'MEETING_SHARED', 'NOTE'])
+          || (request.resource.data.clientId == request.auth.uid
+            && request.resource.data.visibility == 'client'
+            && request.resource.data.action in ['BOOKED', 'CANCELLED', 'RESCHEDULED'])
+        );
+      allow update, delete: if false;
+    }
+
+    match /taxSettings/{settingId} {
+      allow get: if taxMember();
+      allow list: if false;
+      allow create, update: if taxPreparer()
+        && settingId == 'booking'
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'timeZone', 'slotMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'capacity',
+          'cancelCutoffHours', 'maxReschedules', 'weekly', 'services', 'closedDates', 'updatedAt', 'updatedBy', 'updatedByName'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.timeZone is string
+        && request.resource.data.timeZone.size() <= 64
+        && request.resource.data.slotMinutes in [15, 30, 60]
+        && request.resource.data.bufferMinutes is int && request.resource.data.bufferMinutes >= 0 && request.resource.data.bufferMinutes <= 120
+        && request.resource.data.minNoticeHours is int && request.resource.data.minNoticeHours >= 0 && request.resource.data.minNoticeHours <= 336
+        && request.resource.data.horizonDays is int && request.resource.data.horizonDays >= 1 && request.resource.data.horizonDays <= 180
+        && request.resource.data.capacity is int && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 10
+        && request.resource.data.cancelCutoffHours is int && request.resource.data.cancelCutoffHours >= 0 && request.resource.data.cancelCutoffHours <= 336
+        && request.resource.data.maxReschedules is int && request.resource.data.maxReschedules >= 0 && request.resource.data.maxReschedules <= 10
+        && request.resource.data.weekly is map
+        && request.resource.data.services is list && request.resource.data.services.size() <= 20
+        && request.resource.data.closedDates is list && request.resource.data.closedDates.size() <= 200;
+      allow delete: if false;
+    }
+
+
+    // Business workspace: client-owned, tenant-isolated immutable records.
+    // These rules must be integrated and emulator-tested before production.
+    function businessOwner() {
+     return taxSignedIn()
+      && exists(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+      && taxUser().tenantId == 'perry-tax-pro'
+      && taxUser().role == 'CLIENT'
+      && taxUser().accountType == 'BUSINESS';
+    }
+
+    match /taxBusinessEntries/{entryId} {
+      allow get, list: if resource.data.tenantId == 'perry-tax-pro'
+        && ((businessOwner() && resource.data.clientId == request.auth.uid) || taxPreparer());
+      allow create: if businessOwner()
+        && request.resource.data.keys().hasOnly([
+          'tenantId','clientId','taxYear','kind','category','amountCents','date','description','createdAt'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.taxYear is int
+        && request.resource.data.taxYear >= 2020
+        && request.resource.data.taxYear <= 2100
+        && request.resource.data.kind in ['income','expense']
+        && request.resource.data.category is string
+        && (
+          (request.resource.data.kind == 'income'
+            && request.resource.data.category in ['Sales','Services','Other income'])
+          || (request.resource.data.kind == 'expense'
+            && request.resource.data.category in [
+              'Advertising','Car and truck','Contract labor','Insurance','Office expenses',
+              'Rent','Repairs','Supplies','Taxes and licenses','Travel','Meals','Utilities','Other expense'
+            ])
+        )
+        && request.resource.data.amountCents is int
+        && request.resource.data.amountCents > 0
+        && request.resource.data.amountCents <= 99999999999
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 300;
+      allow update, delete: if false;
+    }
+
+    function validCrmFields(d) {
+      return d.get('stage', 'LEAD') in ['LEAD', 'ACTIVE', 'VIP', 'LAPSED']
+        && d.get('tags', []) is list && d.get('tags', []).size() <= 10
+        && (d.get('followUpAt', null) == null || (d.followUpAt is string && d.followUpAt.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')))
+        && d.get('marketingConsent', false) is bool
+        && (d.get('marketingConsent', false) == false || d.get('consentAt', null) is string);
+    }
+
+    match /taxBusinessCustomers/{customerId} {
+     allow get, list: if businessOwner()
+       && resource.data.tenantId == 'perry-tax-pro'
+       && resource.data.ownerUid == request.auth.uid;
+     allow update: if businessOwner()
+       && resource.data.ownerUid == request.auth.uid
+       && request.resource.data.ownerUid == resource.data.ownerUid
+       && request.resource.data.tenantId == resource.data.tenantId
+       && request.resource.data.createdAt == resource.data.createdAt
+       && request.resource.data.keys().hasOnly(['tenantId','ownerUid','name','phone','email','notes','createdAt','stage','tags','followUpAt','marketingConsent','consentAt','consentSource','source','updatedAt','rebookNudgeAt'])
+       && request.resource.data.get('rebookNudgeAt', null) == resource.data.get('rebookNudgeAt', null)
+       && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+       && request.resource.data.email is string && request.resource.data.email.size() <= 254
+       && request.resource.data.notes is string && request.resource.data.notes.size() <= 500
+       && validCrmFields(request.resource.data);
+     allow create: if businessOwner()
+       && request.resource.data.keys().hasOnly(['tenantId','ownerUid','name','phone','email','notes','createdAt','stage','tags','followUpAt','marketingConsent','consentAt','consentSource','source','updatedAt'])
+       && validCrmFields(request.resource.data)
+       && request.resource.data.tenantId == 'perry-tax-pro'
+       && request.resource.data.ownerUid == request.auth.uid
+       && request.resource.data.name is string
+       && request.resource.data.name.size() > 0
+       && request.resource.data.name.size() <= 100
+       && request.resource.data.phone is string
+       && request.resource.data.phone.size() <= 30
+       && request.resource.data.email is string
+       && request.resource.data.email.size() <= 254
+       && request.resource.data.notes is string
+       && request.resource.data.notes.size() <= 500;
+     allow delete: if false;
+    }
+
+    function validBusinessService(d) {
+      return d.keys().hasOnly(['tenantId','ownerUid','name','priceCents','durationMinutes','description','active','public','imagePath','createdAt','updatedAt'])
+        && d.tenantId == 'perry-tax-pro' && d.ownerUid == request.auth.uid
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.priceCents is int && d.priceCents > 0 && d.priceCents <= 99999999999
+        && d.durationMinutes is int && d.durationMinutes >= 15 && d.durationMinutes <= 480
+        && d.get('description', '') is string && d.get('description', '').size() <= 1000
+        && d.get('active', true) is bool && d.get('public', false) is bool
+        && (d.get('imagePath', null) == null || d.imagePath.matches('biz/' + request.auth.uid + '/public/[A-Za-z0-9_-]+[.](jpg|png|webp)'));
+    }
+
+    // Owners manage their services; services marked public and active are readable by anyone
+    // so the business's booking page can list them.
+    match /taxBusinessServices/{id} {
+     allow get, list: if resource.data.tenantId == 'perry-tax-pro'
+      && ((businessOwner() && resource.data.ownerUid == request.auth.uid)
+        || (resource.data.get('public', false) == true && resource.data.get('active', true) == true));
+     allow create: if businessOwner() && validBusinessService(request.resource.data);
+     allow update: if businessOwner()
+      && resource.data.ownerUid == request.auth.uid
+      && validBusinessService(request.resource.data)
+      && request.resource.data.createdAt == resource.data.createdAt;
+     allow delete: if false;
+    }
+    match /taxBusinessBookings/{id} {
+     allow get, list: if businessOwner() && resource.data.tenantId == 'perry-tax-pro' && resource.data.ownerUid == request.auth.uid;
+     allow create: if businessOwner()
+      && request.resource.data.keys().hasOnly(['tenantId','ownerUid','customerId','customerName','serviceId','serviceName','start','durationMinutes','priceCents','status','reminderStatus','notes','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.status == 'SCHEDULED' && request.resource.data.reminderStatus == 'NOT_SENT'
+      && request.resource.data.start is string && request.resource.data.start.size() == 16
+      && request.resource.data.customerId is string && request.resource.data.serviceId is string
+      && request.resource.data.customerName is string && request.resource.data.serviceName is string
+      && request.resource.data.durationMinutes is int && request.resource.data.priceCents is int
+      && request.resource.data.notes is string && request.resource.data.notes.size() <= 300
+      && exists(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId))
+      && get(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId)).data.ownerUid == request.auth.uid
+      && request.resource.data.customerName == get(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId)).data.name
+      && exists(/databases/$(database)/documents/taxBusinessServices/$(request.resource.data.serviceId))
+      && get(/databases/$(database)/documents/taxBusinessServices/$(request.resource.data.serviceId)).data.ownerUid == request.auth.uid
+      && request.resource.data.serviceName == get(/databases/$(database)/documents/taxBusinessServices/$(request.resource.data.serviceId)).data.name
+      && request.resource.data.durationMinutes == get(/databases/$(database)/documents/taxBusinessServices/$(request.resource.data.serviceId)).data.durationMinutes
+      && request.resource.data.priceCents == get(/databases/$(database)/documents/taxBusinessServices/$(request.resource.data.serviceId)).data.priceCents;
+     allow update, delete: if false;
+    }
+    match /taxBusinessInvoices/{id} {
+     allow get, list: if businessOwner() && resource.data.tenantId == 'perry-tax-pro' && resource.data.ownerUid == request.auth.uid;
+     allow create: if businessOwner()
+      && request.resource.data.keys().hasOnly(['tenantId','ownerUid','customerId','customerName','description','amountCents','dueDate','status','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.status == 'DRAFT'
+      && request.resource.data.customerId is string
+      && exists(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId))
+      && get(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId)).data.ownerUid == request.auth.uid
+      && request.resource.data.customerName == get(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId)).data.name
+      && request.resource.data.description is string
+      && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 200
+      && request.resource.data.amountCents is int && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 99999999999
+      && request.resource.data.dueDate is string && request.resource.data.dueDate.size() == 10;
+     allow update, delete: if false;
+    }
+
+    match /taxBusinessCorrections/{id} {
+     allow get, list: if taxSignedIn() && resource.data.tenantId == 'perry-tax-pro' && (resource.data.clientId == request.auth.uid || taxPreparer());
+     allow create: if businessOwner() && request.resource.data.keys().hasOnly(['tenantId','clientId','entryId','taxYear','originalKind','originalCategory','originalAmountCents','kind','category','amountCents','reason','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.clientId == request.auth.uid
+      && exists(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId))
+      && get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.clientId == request.auth.uid
+      && request.resource.data.taxYear == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.taxYear
+      && request.resource.data.originalKind == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.kind
+      && request.resource.data.originalCategory == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.category
+      && request.resource.data.originalAmountCents == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.amountCents
+      && request.resource.data.amountCents is int && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 99999999999
+      && request.resource.data.kind in ['income','expense']
+      && request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 60
+      && request.resource.data.reason is string && request.resource.data.reason.size() >= 5 && request.resource.data.reason.size() <= 500;
+     allow update, delete: if false;
+    }
+    match /taxBusinessMatches/{id} {
+     allow get, list: if taxSignedIn() && resource.data.tenantId == 'perry-tax-pro' && (resource.data.clientId == request.auth.uid || taxPreparer());
+     allow create: if businessOwner() && request.resource.data.keys().hasOnly(['tenantId','clientId','entryId','taxYear','bankReference','statementDate','amountCents','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.clientId == request.auth.uid
+      && exists(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId))
+      && get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.clientId == request.auth.uid
+      && request.resource.data.taxYear == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.taxYear
+      && request.resource.data.amountCents == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.amountCents
+      && request.resource.data.bankReference is string && request.resource.data.bankReference.size() > 0 && request.resource.data.bankReference.size() <= 100
+      && request.resource.data.statementDate is string && request.resource.data.statementDate.size() == 10;
+     allow update, delete: if false;
+    }
+    match /taxBusinessReceipts/{id} {
+     allow get, list: if taxSignedIn() && resource.data.tenantId == 'perry-tax-pro' && (resource.data.clientId == request.auth.uid || taxPreparer());
+     allow create: if businessOwner() && request.resource.data.keys().hasOnly(['tenantId','clientId','entryId','taxYear','storagePath','mime','size','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.clientId == request.auth.uid
+      && exists(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId))
+      && get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.clientId == request.auth.uid
+      && request.resource.data.taxYear == get(/databases/$(database)/documents/taxBusinessEntries/$(request.resource.data.entryId)).data.taxYear
+      && request.resource.data.storagePath is string
+      && request.resource.data.storagePath.matches('tax/perry-tax-pro/business/' + request.auth.uid + '/.*')
+      && request.resource.data.mime in ['application/pdf','image/jpeg','image/png']
+      && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 10485760;
+     allow update, delete: if false;
+    }
+    match /taxBusinessYearEnd/{id} {
+     allow get, list: if taxSignedIn() && resource.data.tenantId == 'perry-tax-pro' && (resource.data.clientId == request.auth.uid || taxPreparer());
+     allow create: if businessOwner() && request.resource.data.keys().hasOnly(['tenantId','clientId','taxYear','status','report','createdAt'])
+      && request.resource.data.tenantId == 'perry-tax-pro' && request.resource.data.clientId == request.auth.uid
+      && request.resource.data.taxYear is int && request.resource.data.taxYear >= 2020 && request.resource.data.taxYear <= 2100
+      && request.resource.data.status == 'SUBMITTED_FOR_REVIEW'
+      && request.resource.data.report is map;
+     allow update: if taxPreparer()
+      && resource.data.tenantId == 'perry-tax-pro'
+      && request.resource.data.tenantId == resource.data.tenantId
+      && request.resource.data.clientId == resource.data.clientId
+      && request.resource.data.taxYear == resource.data.taxYear
+      && request.resource.data.report == resource.data.report
+      && request.resource.data.createdAt == resource.data.createdAt
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'status','priority','dueDate','assignedPreparerId','assignedPreparerName','internalNote',
+        'reviewedAt','completedAt','updatedAt','updatedBy','updatedByName'
+      ])
+      && request.resource.data.status in ['SUBMITTED_FOR_REVIEW','IN_REVIEW','NEEDS_INFO','READY_FOR_PREPARATION','COMPLETED']
+      && request.resource.data.get('priority', 'NORMAL') in ['NORMAL','HIGH','URGENT']
+      && (request.resource.data.get('dueDate', null) == null
+        || (request.resource.data.dueDate is string && request.resource.data.dueDate.matches('20[0-9][0-9]-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])')))
+      && request.resource.data.get('internalNote', '') is string
+      && request.resource.data.get('internalNote', '').size() <= 1200
+      && request.resource.data.updatedBy == request.auth.uid
+      && request.resource.data.updatedByName == taxUser().name
+      && (
+        (request.resource.data.get('assignedPreparerId', null) == null && request.resource.data.get('assignedPreparerName', null) == null)
+        || (
+          request.resource.data.assignedPreparerId is string
+          && exists(/databases/$(database)/documents/taxUsers/$(request.resource.data.assignedPreparerId))
+          && get(/databases/$(database)/documents/taxUsers/$(request.resource.data.assignedPreparerId)).data.tenantId == 'perry-tax-pro'
+          && get(/databases/$(database)/documents/taxUsers/$(request.resource.data.assignedPreparerId)).data.role == 'PREPARER'
+          && request.resource.data.assignedPreparerName == get(/databases/$(database)/documents/taxUsers/$(request.resource.data.assignedPreparerId)).data.name
+        )
+      );
+     allow delete: if false;
+    }
+
+    // ---- Business profiles and public booking ----------------------------------------
+    // businessId is the owner's uid (the same value existing records store as ownerUid).
+
+    function bizProfileOf(businessId) {
+      return get(/databases/$(database)/documents/bizProfiles/$(businessId)).data;
+    }
+
+    function bizBookingAt(bookingId) {
+      return /databases/$(database)/documents/bizBookings/$(bookingId);
+    }
+
+    function bizSlugValid(slug) {
+      return slug is string
+        && slug.matches('[a-z0-9][a-z0-9-]{1,38}[a-z0-9]')
+        && !(slug in ['directory', 'register', 'admin', 'portal', 'api', 'new', 'book', 'booking']);
+    }
+
+    function bizImageValid(path) {
+      return path == null
+        || (path is string && path.matches('biz/' + request.auth.uid + '/public/[A-Za-z0-9_-]+[.](jpg|png|webp)'));
+    }
+
+    match /bizProfiles/{businessId} {
+      allow get: if resource.data.status == 'PUBLISHED'
+        || (businessOwner() && businessId == request.auth.uid);
+      allow list: if resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro';
+      allow create, update: if businessOwner()
+        && businessId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'tenantId', 'businessId', 'ownerUid', 'name', 'slug', 'tagline', 'description', 'phone', 'email', 'address',
+          'city', 'state', 'zip', 'website', 'logoPath', 'coverPath', 'status', 'publicBooking', 'autoConfirm', 'booking',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
+        && bizSlugValid(request.resource.data.slug)
+        && getAfter(/databases/$(database)/documents/bizSlugs/$(request.resource.data.slug)).data.businessId == request.auth.uid
+        && request.resource.data.description is string && request.resource.data.description.size() <= 2000
+        && request.resource.data.tagline is string && request.resource.data.tagline.size() <= 140
+        && request.resource.data.status in ['DRAFT', 'PUBLISHED']
+        && request.resource.data.publicBooking is bool
+        && request.resource.data.autoConfirm is bool
+        && bizImageValid(request.resource.data.get('logoPath', null))
+        && bizImageValid(request.resource.data.get('coverPath', null))
+        && request.resource.data.booking is map
+        && request.resource.data.booking.minNoticeHours is int && request.resource.data.booking.minNoticeHours >= 0 && request.resource.data.booking.minNoticeHours <= 336
+        && request.resource.data.booking.horizonDays is int && request.resource.data.booking.horizonDays >= 1 && request.resource.data.booking.horizonDays <= 180
+        && request.resource.data.booking.cancelCutoffHours is int && request.resource.data.booking.cancelCutoffHours >= 0 && request.resource.data.booking.cancelCutoffHours <= 336
+        && request.resource.data.booking.maxReschedules is int && request.resource.data.booking.maxReschedules >= 0 && request.resource.data.booking.maxReschedules <= 10;
+      allow delete: if false;
+    }
+
+    // Portfolio photos shown on the public business page and in the mobile app. The image
+    // itself lives under biz/{businessId}/public/ (public read, owner upload).
+    match /bizPortfolio/{photoId} {
+      allow get, list: if resource.data.tenantId == 'perry-tax-pro';
+      allow create: if businessOwner()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'path', 'caption', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && request.resource.data.path is string
+        && request.resource.data.path.matches('biz/' + request.auth.uid + '/public/[A-Za-z0-9_-]+[.](jpg|png|webp)')
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 120
+        && request.resource.data.createdAt is string;
+      allow update: if false;
+      allow delete: if businessOwner() && resource.data.businessId == request.auth.uid;
+    }
+
+    // "My bookings" in the client app: one private index row per booking a signed-in client
+    // made. link is the sealed guest link (the same one a guest keeps), opened on the server.
+    match /clientBookings/{bookingId} {
+      allow get, list: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && resource.data.ownerUid == request.auth.uid;
+      allow create: if taxSignedIn()
+        && exists(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['tenantId', 'ownerUid', 'bookingId', 'businessId', 'slug', 'businessName', 'serviceName', 'startMs', 'link', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.businessId is string
+        && request.resource.data.slug is string && request.resource.data.slug.size() <= 80
+        && request.resource.data.businessName is string && request.resource.data.businessName.size() <= 120
+        && request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 120
+        && request.resource.data.startMs is int
+        && request.resource.data.link is string && request.resource.data.link.size() <= 4000
+        && request.resource.data.createdAt is string;
+      allow update: if false;
+      allow delete: if taxSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Businesses a client saved in the app: one row per client and published business.
+    match /clientFavorites/{favoriteId} {
+      allow get, list: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && resource.data.ownerUid == request.auth.uid;
+      allow create: if taxSignedIn()
+        && exists(/databases/$(database)/documents/taxUsers/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['tenantId', 'ownerUid', 'businessId', 'slug', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.businessId is string
+        && favoriteId == request.auth.uid + '_' + request.resource.data.businessId
+        && bizProfileOf(request.resource.data.businessId).status == 'PUBLISHED'
+        && request.resource.data.slug is string && request.resource.data.slug.size() <= 80
+        && request.resource.data.createdAt is string;
+      allow update: if false;
+      allow delete: if taxSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // One document per public link, created with the profile, so two businesses can never
+    // claim the same link.
+    match /bizSlugs/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if businessOwner()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && bizSlugValid(slug)
+        && getAfter(/databases/$(database)/documents/bizProfiles/$(request.auth.uid)).data.slug == slug;
+      allow update: if false;
+      allow delete: if businessOwner()
+        && resource.data.businessId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bizProfiles/$(request.auth.uid)).data.slug != slug;
+    }
+
+    function validBizStaff(d) {
+      return d.keys().hasOnly(['tenantId', 'businessId', 'name', 'title', 'bio', 'active', 'bookable', 'serviceIds', 'weekly', 'createdAt', 'updatedAt'])
+        && d.tenantId == 'perry-tax-pro'
+        && d.businessId == request.auth.uid
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.title is string && d.title.size() <= 80
+        && d.bio is string && d.bio.size() <= 500
+        && d.active is bool && d.bookable is bool
+        && d.serviceIds is list && d.serviceIds.size() <= 50
+        && (d.weekly == null || d.weekly is map);
+    }
+
+    // Bookable team members are public (name, title, bio, hours) so guests can choose one.
+    match /bizStaff/{staffId} {
+      allow get, list: if resource.data.tenantId == 'perry-tax-pro'
+        && ((resource.data.active == true && resource.data.bookable == true)
+          || (businessOwner() && resource.data.businessId == request.auth.uid));
+      allow create: if businessOwner() && validBizStaff(request.resource.data);
+      allow update: if businessOwner()
+        && resource.data.businessId == request.auth.uid
+        && validBizStaff(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    // The booked service and staff member must match what the business publishes, so a guest
+    // cannot change the price, length or person by writing to Firestore directly.
+    function bizServiceMatches(d, mustBePublic) {
+      let s = get(/databases/$(database)/documents/taxBusinessServices/$(d.serviceId)).data;
+      return s.ownerUid == d.businessId
+        && s.name == d.serviceName
+        && s.priceCents == d.priceCents
+        && s.durationMinutes == d.durationMinutes
+        && (!mustBePublic || (s.get('public', false) == true && s.get('active', true) == true));
+    }
+
+    function bizStaffMatches(d) {
+      return d.staffId == null
+        ? d.staffName == null
+        : (get(/databases/$(database)/documents/bizStaff/$(d.staffId)).data.businessId == d.businessId
+          && get(/databases/$(database)/documents/bizStaff/$(d.staffId)).data.active == true
+          && get(/databases/$(database)/documents/bizStaff/$(d.staffId)).data.bookable == true
+          && get(/databases/$(database)/documents/bizStaff/$(d.staffId)).data.name == d.staffName);
+    }
+
+    function bizBookingFields(d) {
+      return d.keys().hasOnly([
+          'tenantId', 'businessId', 'serviceId', 'serviceName', 'priceCents', 'durationMinutes', 'staffId', 'staffName',
+          'startMs', 'scheduledAt', 'timeZone', 'status', 'source', 'guestUid', 'customerName', 'customerEmail',
+          'customerPhone', 'notes', 'slotIds', 'rescheduleCount', 'cancelledBy', 'cancelReason', 'createdAt', 'updatedAt', 'reminderSentAt',
+          'soonReminderSentAt', 'feedbackRequestedAt'
+        ])
+        && d.tenantId == 'perry-tax-pro'
+        && d.startMs is int
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 100
+        && d.customerEmail is string && d.customerEmail.size() <= 254
+        && (d.customerPhone == null || (d.customerPhone is string && d.customerPhone.size() <= 30))
+        && d.notes is string && d.notes.size() <= 500
+        && d.slotIds is list && d.slotIds.size() <= 24;
+    }
+
+    function bizGuestWindowOpen() {
+      return resource.data.startMs - request.time.toMillis() > bizProfileOf(resource.data.businessId).booking.cancelCutoffHours * 3600000;
+    }
+
+    function bizStartAllowed(d) {
+      let rules = bizProfileOf(d.businessId).booking;
+      return d.startMs > request.time.toMillis() + rules.minNoticeHours * 3600000 - 300000
+        && d.startMs < request.time.toMillis() + (rules.horizonDays + 1) * 86400000;
+    }
+
+    match /bizBookings/{bookingId} {
+      allow get, list: if resource.data.tenantId == 'perry-tax-pro'
+        && ((businessOwner() && resource.data.businessId == request.auth.uid)
+          || (taxSignedIn() && resource.data.guestUid == request.auth.uid));
+      allow create: if taxSignedIn()
+        && bizBookingFields(request.resource.data)
+        && request.resource.data.slotIds.size() > 0
+        && request.resource.data.rescheduleCount == 0
+        // The slot locks must be written in the same commit (checked at both ends of the list).
+        && existsAfter(/databases/$(database)/documents/bizSlots/$(request.resource.data.slotIds[0]))
+        && existsAfter(/databases/$(database)/documents/bizSlots/$(request.resource.data.slotIds[request.resource.data.slotIds.size() - 1]))
+        && bizStaffMatches(request.resource.data)
+        && (
+          // A guest booking from the public page.
+          (request.resource.data.source == 'PUBLIC'
+            && request.resource.data.guestUid == request.auth.uid
+            && bizProfileOf(request.resource.data.businessId).status == 'PUBLISHED'
+            && bizProfileOf(request.resource.data.businessId).publicBooking == true
+            && request.resource.data.status == (bizProfileOf(request.resource.data.businessId).autoConfirm == true ? 'CONFIRMED' : 'REQUESTED')
+            && request.resource.data.customerEmail.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+            && bizServiceMatches(request.resource.data, true)
+            && bizStartAllowed(request.resource.data))
+          // A booking the owner enters for a customer.
+          || (request.resource.data.source == 'OWNER'
+            && businessOwner()
+            && request.resource.data.businessId == request.auth.uid
+            && request.resource.data.guestUid == null
+            && request.resource.data.status == 'CONFIRMED'
+            && request.resource.data.startMs > request.time.toMillis()
+            && bizServiceMatches(request.resource.data, false))
+        );
+      allow update: if bizBookingFields(request.resource.data)
+        && request.resource.data.businessId == resource.data.businessId
+        && request.resource.data.guestUid == resource.data.guestUid
+        && (
+          (businessOwner()
+            && resource.data.businessId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'slotIds', 'cancelledBy', 'cancelReason', 'startMs', 'scheduledAt', 'timeZone', 'staffId', 'staffName', 'updatedAt', 'reminderSentAt'
+            ])
+            && request.resource.data.status in ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW']
+            && bizStaffMatches(request.resource.data))
+          || (taxSignedIn()
+            && resource.data.guestUid == request.auth.uid
+            && resource.data.status in ['REQUESTED', 'CONFIRMED']
+            && bizGuestWindowOpen()
+            && (
+              (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'slotIds', 'cancelledBy', 'cancelReason', 'updatedAt'])
+                && request.resource.data.status == 'CANCELLED'
+                && request.resource.data.slotIds.size() == 0
+                && request.resource.data.cancelledBy == 'CUSTOMER')
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['startMs', 'scheduledAt', 'timeZone', 'slotIds', 'staffId', 'staffName', 'status', 'rescheduleCount', 'updatedAt'])
+                && request.resource.data.slotIds.size() > 0
+                && request.resource.data.rescheduleCount == resource.data.rescheduleCount + 1
+                && request.resource.data.rescheduleCount <= bizProfileOf(resource.data.businessId).booking.maxReschedules
+                && request.resource.data.status == (bizProfileOf(resource.data.businessId).autoConfirm == true ? resource.data.status : 'REQUESTED')
+                && bizStaffMatches(request.resource.data)
+                && bizStartAllowed(request.resource.data))
+            ))
+        );
+      allow delete: if false;
+    }
+
+    // Busy markers for business calendars: one per occupied cell and staff member (or seat),
+    // created with the booking under "must not exist" preconditions. Public, no personal data.
+    match /bizSlots/{slotId} {
+      allow get, list: if true;
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'bookingId', 'cell', 'resource', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.cell is string && request.resource.data.cell.matches('[0-9]{8}T[0-9]{4}Z')
+        && request.resource.data.resource is string && request.resource.data.resource.matches('[A-Za-z0-9-]{1,64}')
+        && slotId == request.resource.data.businessId + '_' + request.resource.data.cell + '_' + request.resource.data.resource
+        && existsAfter(bizBookingAt(request.resource.data.bookingId))
+        && getAfter(bizBookingAt(request.resource.data.bookingId)).data.businessId == request.resource.data.businessId
+        && getAfter(bizBookingAt(request.resource.data.bookingId)).data.slotIds.hasAny([slotId])
+        && (getAfter(bizBookingAt(request.resource.data.bookingId)).data.staffId == null
+          ? request.resource.data.resource.matches('s[0-9]+')
+          : request.resource.data.resource == getAfter(bizBookingAt(request.resource.data.bookingId)).data.staffId)
+        && (getAfter(bizBookingAt(request.resource.data.bookingId)).data.guestUid == request.auth.uid
+          || (businessOwner() && request.resource.data.businessId == request.auth.uid));
+      allow update: if false;
+      allow delete: if taxSignedIn()
+        && ((businessOwner() && resource.data.businessId == request.auth.uid)
+          || (get(bizBookingAt(resource.data.bookingId)).data.guestUid == request.auth.uid
+            && !getAfter(bizBookingAt(resource.data.bookingId)).data.slotIds.hasAny([slotId])));
+    }
+
+    // ---- Public-site content (CMS) ---------------------------------------------------
+    // A single entry is readable once `visibleFrom` has passed, so scheduled entries go
+    // live on time with no job. Lists are limited to PUBLISHED entries (a list query cannot
+    // prove a time comparison); the public schedule index points the site at due ones.
+    // Drafts and archived entries have no visibleFrom.
+
+    function cmsVisible() {
+      return resource.data.visibleFrom is int && resource.data.visibleFrom <= request.time.toMillis();
+    }
+
+    function validCmsEntry(d) {
+      return d.keys().hasOnly([
+          'tenantId', 'type', 'slug', 'title', 'summary', 'body', 'fields', 'imagePath', 'status', 'visibleFrom',
+          'publishedAt', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'updatedByName', 'version'
+        ])
+        && d.tenantId == 'perry-tax-pro'
+        && d.type in ['PAGE', 'SERVICE', 'POST', 'UPDATE', 'TEAM']
+        && d.slug is string && d.slug.matches('[a-z0-9]([a-z0-9-]{0,78}[a-z0-9])?')
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.summary is string && d.summary.size() <= 400
+        && d.body is string && d.body.size() <= 30000
+        && d.fields is map
+        && (d.imagePath == null || (d.imagePath is string && d.imagePath.matches('cms/public/[A-Za-z0-9_-]+[.](jpg|png|webp)')))
+        && d.status in ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED']
+        && (d.status in ['PUBLISHED', 'SCHEDULED']) == (d.visibleFrom is int)
+        && (d.visibleFrom == null || d.visibleFrom is int)
+        && d.updatedBy == request.auth.uid
+        && d.version is int;
+    }
+
+    match /cmsEntries/{entryId} {
+      allow get: if cmsVisible() || taxPreparer();
+      allow list: if (resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro') || taxPreparer();
+      allow create: if taxPreparer() && validCmsEntry(request.resource.data) && request.resource.data.version == 1;
+      allow update: if taxPreparer()
+        && validCmsEntry(request.resource.data)
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.version == resource.data.version + 1;
+      allow delete: if false;
+    }
+
+    // One snapshot per save; never edited or removed, so the history is trustworthy.
+    match /cmsRevisions/{revisionId} {
+      allow get, list: if taxPreparer();
+      allow create: if taxPreparer()
+        && request.resource.data.keys().hasOnly(['tenantId', 'entryId', 'version', 'action', 'snapshot', 'savedBy', 'savedByName', 'savedAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.savedBy == request.auth.uid
+        && request.resource.data.snapshot is map
+        && existsAfter(/databases/$(database)/documents/cmsEntries/$(request.resource.data.entryId))
+        && getAfter(/databases/$(database)/documents/cmsEntries/$(request.resource.data.entryId)).data.version == request.resource.data.version;
+      allow update, delete: if false;
+    }
+
+    match /cmsSettings/{settingId} {
+      allow get: if true;
+      allow list: if false;
+      // Entry IDs and publication times of scheduled entries; no content.
+      allow create, update: if taxPreparer()
+        && settingId == 'schedule'
+        && request.resource.data.keys().hasOnly(['tenantId', 'items', 'updatedAt', 'updatedBy'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.items is map
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow create, update: if taxPreparer()
+        && settingId == 'site'
+        && request.resource.data.keys().hasOnly(['tenantId', 'phone', 'email', 'address', 'hours', 'updatedAt', 'updatedBy'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+        && request.resource.data.email is string && request.resource.data.email.size() <= 254
+        && request.resource.data.address is string && request.resource.data.address.size() <= 200
+        && request.resource.data.hours is string && request.resource.data.hours.size() <= 120;
+      allow delete: if false;
+    }
+
+    // Contact form: anyone signed in (the form uses a throwaway anonymous identity) may
+    // leave one message; only staff can read messages or mark them handled.
+    match /cmsMessages/{messageId} {
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'name', 'email', 'phone', 'topic', 'message', 'status', 'senderUid', 'createdAt', 'handledBy', 'handledAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.status == 'NEW'
+        && request.resource.data.handledBy == null
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string && request.resource.data.email.matches('[^@ ]+@[^@ ]+[.][^@ ]+') && request.resource.data.email.size() <= 254
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000
+        && request.resource.data.topic is string && request.resource.data.topic.size() <= 60;
+      allow get, list: if taxPreparer() && resource.data.tenantId == 'perry-tax-pro';
+      allow update: if taxPreparer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'handledBy', 'handledAt'])
+        && request.resource.data.status in ['NEW', 'HANDLED'];
+      allow delete: if false;
+    }
+
+    // ---- Business income tax returns (working papers and filing record) --------------
+    // Preparers edit; the business owner can read their own return's status. Status moves
+    // follow the workflow, and the filing steps require the evidence that justifies them.
+
+    function returnNext(from) {
+      return {
+        'PREPARING': ['PREPARING', 'IN_REVIEW'],
+        'IN_REVIEW': ['IN_REVIEW', 'PREPARING', 'APPROVED'],
+        'APPROVED': ['APPROVED', 'PREPARING', 'AWAITING_SIGNATURE'],
+        'AWAITING_SIGNATURE': ['AWAITING_SIGNATURE', 'PREPARING', 'SIGNED'],
+        'SIGNED': ['SIGNED', 'TRANSMITTED', 'PREPARING'],
+        'TRANSMITTED': ['TRANSMITTED', 'ACCEPTED', 'REJECTED'],
+        'ACCEPTED': ['ACCEPTED'],
+        'REJECTED': ['REJECTED', 'PREPARING']
+      }[from];
+    }
+
+    function validBusinessReturn(d) {
+      return d.keys().hasOnly([
+          'tenantId', 'caseId', 'clientId', 'taxYear', 'entityType', 'entity', 'owners', 'adjustments', 'extended', 'status',
+          'preparedBy', 'preparedByName', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'signature', 'filing', 'approvedSnapshot',
+          'version', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByName'
+        ])
+        && d.tenantId == 'perry-tax-pro'
+        && d.taxYear is int
+        && (d.entityType == null || d.entityType in ['SOLE_PROP', 'PARTNERSHIP', 'S_CORP', 'C_CORP'])
+        && d.entity is map
+        && (d.entity.get('einLast4', '') == '' || d.entity.einLast4.matches('[0-9]{4}'))
+        && d.owners is list && d.owners.size() <= 25
+        && d.adjustments is list && d.adjustments.size() <= 50
+        && d.status in ['PREPARING', 'IN_REVIEW', 'APPROVED', 'AWAITING_SIGNATURE', 'SIGNED', 'TRANSMITTED', 'ACCEPTED', 'REJECTED']
+        && (!(d.status in ['SIGNED', 'TRANSMITTED', 'ACCEPTED', 'REJECTED']) || (d.signature is map && d.signature.signerName is string && d.signature.signedAt is string))
+        && (!(d.status in ['TRANSMITTED', 'ACCEPTED', 'REJECTED']) || (d.filing is map && d.filing.submissionId.matches('[0-9]{13}[A-Za-z0-9]{7}')))
+        && (!(d.status in ['APPROVED', 'AWAITING_SIGNATURE', 'SIGNED', 'TRANSMITTED', 'ACCEPTED']) || d.reviewedBy is string)
+        && d.updatedBy == request.auth.uid
+        && d.updatedByName == taxUser().name
+        && d.version is int;
+    }
+
+    match /taxBusinessReturns/{caseId} {
+      allow get: if taxSignedIn()
+        && resource.data.tenantId == 'perry-tax-pro'
+        && (taxPreparer() || resource.data.clientId == request.auth.uid);
+      allow list: if taxPreparer() && resource.data.tenantId == 'perry-tax-pro';
+      allow create: if taxPreparer()
+        && validBusinessReturn(request.resource.data)
+        && request.resource.data.caseId == caseId
+        && exists(/databases/$(database)/documents/taxBusinessYearEnd/$(caseId))
+        && get(/databases/$(database)/documents/taxBusinessYearEnd/$(caseId)).data.clientId == request.resource.data.clientId
+        && get(/databases/$(database)/documents/taxBusinessYearEnd/$(caseId)).data.taxYear == request.resource.data.taxYear
+        && request.resource.data.status == 'PREPARING'
+        && request.resource.data.version == 1;
+      allow update: if taxPreparer()
+        && validBusinessReturn(request.resource.data)
+        && request.resource.data.caseId == resource.data.caseId
+        && request.resource.data.clientId == resource.data.clientId
+        && request.resource.data.taxYear == resource.data.taxYear
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.version == resource.data.version + 1
+        && returnNext(resource.data.status).hasAny([request.resource.data.status]);
+      allow delete: if false;
+    }
+
+    match /taxBusinessReturnEvents/{eventId} {
+      allow get, list: if taxPreparer() && resource.data.tenantId == 'perry-tax-pro';
+      allow create: if taxPreparer()
+        && request.resource.data.keys().hasOnly(['tenantId', 'caseId', 'clientId', 'action', 'detail', 'actorId', 'actorName', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.actorName == taxUser().name
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 500
+        && existsAfter(/databases/$(database)/documents/taxBusinessReturns/$(request.resource.data.caseId));
+      allow update, delete: if false;
+    }
+
+    // ---- Business growth: CRM notes, feedback, campaigns, opt-outs ---------------------
+
+    match /bizCustomerNotes/{noteId} {
+      allow get, list: if businessOwner() && resource.data.businessId == request.auth.uid;
+      allow create: if businessOwner()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'customerId', 'kind', 'text', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && request.resource.data.kind in ['NOTE', 'CALL', 'EMAIL', 'VISIT', 'MESSAGE']
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && get(/databases/$(database)/documents/taxBusinessCustomers/$(request.resource.data.customerId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // A feedback link for one completed booking. The ID is a random 32-character token, so
+    // a single get is allowed to anyone holding the link; listing is for the owner only.
+    match /bizFeedbackRequests/{token} {
+      allow get: if true;
+      allow list: if businessOwner() && resource.data.businessId == request.auth.uid;
+      allow create: if businessOwner()
+        && token.size() == 32
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'bookingId', 'serviceName', 'customerFirstName', 'createdAt', 'expiresAtMs'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && get(/databases/$(database)/documents/bizBookings/$(request.resource.data.bookingId)).data.businessId == request.auth.uid
+        && get(/databases/$(database)/documents/bizBookings/$(request.resource.data.bookingId)).data.status == 'COMPLETED'
+        && request.resource.data.expiresAtMs is int;
+      allow update, delete: if false;
+    }
+
+    // One answer per request (same ID), or per booking for reviews from the client app
+    // (ID c_<bookingId>). Public only when featured with the customer's consent.
+    match /bizFeedback/{token} {
+      allow get, list: if resource.data.tenantId == 'perry-tax-pro'
+        && ((businessOwner() && resource.data.businessId == request.auth.uid)
+          || (taxSignedIn() && resource.data.authorUid == request.auth.uid)
+          || (resource.data.featured == true && resource.data.publishConsent == true));
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'bookingId', 'requestId', 'serviceName', 'displayName', 'rating', 'comment', 'publishConsent', 'featured', 'seenAt', 'authorUid', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.requestId == token
+        && request.resource.data.authorUid == request.auth.uid
+        && (
+          // An answer to a feedback link the business sent.
+          (exists(/databases/$(database)/documents/bizFeedbackRequests/$(token))
+            && get(/databases/$(database)/documents/bizFeedbackRequests/$(token)).data.businessId == request.resource.data.businessId
+            && get(/databases/$(database)/documents/bizFeedbackRequests/$(token)).data.bookingId == request.resource.data.bookingId
+            && get(/databases/$(database)/documents/bizFeedbackRequests/$(token)).data.expiresAtMs > request.time.toMillis()
+            && get(/databases/$(database)/documents/bizFeedbackRequests/$(token)).data.customerFirstName == request.resource.data.displayName)
+          // A signed-in client reviewing their own finished booking from "My bookings".
+          || (request.resource.data.bookingId is string
+            && token == 'c_' + request.resource.data.bookingId
+            && get(/databases/$(database)/documents/clientBookings/$(request.resource.data.bookingId)).data.ownerUid == request.auth.uid
+            && get(/databases/$(database)/documents/bizBookings/$(request.resource.data.bookingId)).data.businessId == request.resource.data.businessId
+            && get(/databases/$(database)/documents/bizBookings/$(request.resource.data.bookingId)).data.status == 'COMPLETED'
+            && request.auth.token.email is string
+            && get(/databases/$(database)/documents/bizBookings/$(request.resource.data.bookingId)).data.customerEmail.lower() == request.auth.token.email.lower()
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 40)
+        )
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 1000
+        && request.resource.data.publishConsent is bool
+        && request.resource.data.featured == false
+        && request.resource.data.seenAt == null;
+      allow update: if businessOwner()
+        && resource.data.businessId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['featured', 'seenAt'])
+        && request.resource.data.featured is bool
+        && (request.resource.data.featured == false || resource.data.publishConsent == true);
+      allow delete: if false;
+    }
+
+    match /bizCampaigns/{campaignId} {
+      allow get, list: if businessOwner() && resource.data.businessId == request.auth.uid;
+      allow create, update: if businessOwner()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'name', 'subject', 'body', 'stages', 'tags', 'status', 'sentAt', 'sentCount', 'sentVia', 'createdAt', 'updatedAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.businessId == request.auth.uid
+        && request.resource.data.status in ['DRAFT', 'SENT']
+        && request.resource.data.body is string && request.resource.data.body.size() <= 5000
+        && (resource == null || (resource.data.businessId == request.auth.uid && resource.data.status == 'DRAFT'));
+      allow delete: if false;
+    }
+
+    // Unsubscribes. Anyone may opt an address out (it only removes marketing); owners can
+    // read their own list so campaigns skip those addresses. Stores a hash, not the email.
+    match /bizOptOuts/{optOutId} {
+      allow get, list: if businessOwner() && resource.data.businessId == request.auth.uid;
+      allow create: if taxSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'businessId', 'emailHash', 'createdAt'])
+        && request.resource.data.tenantId == 'perry-tax-pro'
+        && request.resource.data.emailHash is string && request.resource.data.emailHash.matches('[0-9a-f]{64}')
+        && optOutId == request.resource.data.businessId + '_' + request.resource.data.emailHash;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
