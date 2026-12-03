@@ -74,7 +74,10 @@ export default async function Page({ params }) {
     <>
       <div className="row between">
         <Link href="/admin" className="small muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon name="back" size={14} /> All clients</Link>
-        <Link href={`/admin/clients/${r.client_id}`} className="btn btn-ghost btn-sm"><Icon name="user" size={14} /> Client file</Link>
+        <div className="row nowrap">
+          <Link href={`/admin/returns/${r.id}/sheet`} className="btn btn-primary btn-sm"><Icon name="file" size={14} /> Preparer sheet</Link>
+          <Link href={`/admin/clients/${r.client_id}`} className="btn btn-ghost btn-sm"><Icon name="user" size={14} /> Client file</Link>
+        </div>
       </div>
       <section className="page-banner" style={{ marginTop: 12 }}>
         <div>
