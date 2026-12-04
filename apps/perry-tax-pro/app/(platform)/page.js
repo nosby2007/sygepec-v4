@@ -3,6 +3,9 @@ import Image from "next/image";
 import Icon from "@/components/Icon";
 import ProductCard from "./ProductCard";
 import { visibleProducts } from "@/lib/platform-visibility";
+import { CategoryTiles, DirectorySearch } from "@/components/Directory";
+import { directoryEntries } from "@/lib/directory";
+import { HOME_CITY, directoryIndex } from "@/lib/directory-shared";
 
 // Tax leads the home page title and description: it is what most visitors search for.
 // Brand first, so it does not compete with /tax for the same search.
@@ -20,7 +23,8 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function PlatformHome() {
-  const list = await visibleProducts();
+  const [list, entries] = await Promise.all([visibleProducts(), directoryEntries().catch(() => [])]);
+  const index = directoryIndex(entries);
   const find = list.some((p) => p.key === "services");
   return (
     <main>
@@ -50,6 +54,17 @@ export default async function PlatformHome() {
           {list.map((p) => <div key={p.key} id={p.key} className="plat-anchor"><ProductCard product={p} id={`product-${p.key}`} /></div>)}
         </div>
       </section>
+      {entries.length > 0 && (
+        <section className="section container" id="local-directory">
+          <div className="plat-head">
+            <h2>Local businesses in Perry</h2>
+            <p className="muted">{entries.length} businesses from Perry to Warner Robins: find one near you, call or book online.</p>
+          </div>
+          <DirectorySearch cities={index.cities} />
+          <div className="mt"><CategoryTiles categories={index.categories.slice(0, 12)} citySlug={HOME_CITY.slug} pairs={index.pairs} /></div>
+          <p className="mt"><Link href="/business/directory" className="pub-link">Open the business directory <Icon name="arrow" size={16} /></Link></p>
+        </section>
+      )}
     </main>
   );
 }

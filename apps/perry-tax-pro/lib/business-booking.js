@@ -10,6 +10,7 @@ import {
   availableSlots, cellKey, coveredCells, offeredResource, parseBookingSettings, pickResource, seatResources,
 } from "@/lib/booking";
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
+import { isCategory } from "@/lib/directory-shared";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
@@ -86,6 +87,8 @@ export function parseProfile(input) {
       name,
       slug,
       tagline: cleanText(src.tagline, 140),
+      // Directory category (lib/directory-shared.js); empty until the owner picks one.
+      category: isCategory(src.category) ? src.category : "",
       description: cleanText(src.description, 2000).replace(/\s+\n/g, "\n"),
       phone: cleanText(src.phone, 30),
       email,
@@ -250,7 +253,7 @@ export async function publishedBusinesses() {
     filters: [["status", "EQUAL", "PUBLISHED"], ["tenantId", "EQUAL", TAX_TENANT]], limit: 500,
   }).catch(() => []);
   return rows
-    .map(({ id, name, slug, tagline, city, state, logoPath, coverPath, publicBooking }) => ({ businessId: id, name, slug, tagline: tagline || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true }))
+    .map(({ id, name, slug, tagline, category, city, state, logoPath, coverPath, publicBooking }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

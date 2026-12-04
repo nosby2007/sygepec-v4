@@ -5,6 +5,18 @@ const nextConfig = {
   turbopack: { root: import.meta.dirname },
   output: "standalone",
   poweredByHeader: false,
+  // Short, shareable addresses for the local business directory (flyers, QR codes, social posts).
+  async redirects() {
+    return [
+      { source: "/directory", destination: "/business/directory", permanent: true },
+      { source: "/annuaire", destination: "/business/directory", permanent: true },
+      { source: "/local", destination: "/business/directory", permanent: false },
+      { source: "/perry", destination: "/business/directory/perry-ga", permanent: false },
+      { source: "/warner-robins", destination: "/business/directory/warner-robins-ga", permanent: false },
+      { source: "/directory/:city", destination: "/business/directory/:city", permanent: true },
+      { source: "/directory/:city/:category", destination: "/business/directory/:city/:category", permanent: true },
+    ];
+  },
   async headers() {
     const development = process.env.NODE_ENV !== "production";
     const policy = (connect) => [

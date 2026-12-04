@@ -23,6 +23,7 @@ const nav = (v) => [
   ["/compliance", "Compliance"],
   v.ehr && ["/ehr", "EHR"],
   ["/software", "Software"],
+  ["/business/directory", "Local directory"],
   v.find && ["/find", "Find a service"],
 ].filter(Boolean);
 
