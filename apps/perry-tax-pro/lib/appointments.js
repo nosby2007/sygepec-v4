@@ -12,7 +12,8 @@ import { cleanText, safeId } from "@/lib/security";
 import { formatInZone, isTimeZone, zoneLabel } from "@/lib/timezone";
 import { createZoomMeeting, zoomConfigured } from "@/lib/zoom";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
-import { ensureVideoRoom, maskPhone, sendSms, toE164, twilioSmsConfigured, twilioVideoConfigured, videoAccessToken } from "@/lib/twilio";
+import { ensureVideoRoom, maskPhone, toE164, twilioSmsConfigured, twilioVideoConfigured, videoAccessToken } from "@/lib/twilio";
+import { sendConsentedSms, setSmsConsent, SmsConsentError } from "@/lib/sms-consent";
 
 export const SETTINGS_PATH = "taxSettings/booking";
 const DAY = 86_400_000;
@@ -129,6 +130,7 @@ export async function bookAppointment(session, input) {
           detail: `${service}, ${type === "VIRTUAL" ? "video call" : "in person"}, ${whenLabel(startMs, settings.timeZone)}`,
         }),
       ], session.idToken);
+      if (input.smsConsent === true && appointment.phone) await setSmsConsent(appointment.phone, "tax", true, { source: "appointment", by: session.uid }).catch(() => null);
       return { id, appointment };
     } catch (error) {
       if (!isConflict(error)) throw error;
@@ -289,7 +291,9 @@ export async function changeAppointment(session, rawId, action, input = {}) {
         if (!twilioSmsConfigured()) throw new BookingError("Text messaging is not set up yet.", 409);
         const to = toE164(current.phone);
         if (!to) throw new BookingError("This appointment has no valid mobile number.");
-        await sendSms({ to, body: `${text} Reply STOP to opt out.` }).catch(() => {
+        // Only to clients who agreed to texts from InnovaCare Tax (lib/sms-consent.js).
+        await sendConsentedSms({ to, scope: "tax", body: `${text} Reply STOP to opt out.` }).catch((error) => {
+          if (error instanceof SmsConsentError) throw new BookingError(error.message, error.status);
           throw new BookingError("The text provider did not accept this message. Copy it and send it yourself.", 502);
         });
         events.push(["MEETING_SHARED", `${SENT_CHANNELS.SMS_TWILIO}: ${maskPhone(to)}`, "internal", "SMS_TWILIO"]);

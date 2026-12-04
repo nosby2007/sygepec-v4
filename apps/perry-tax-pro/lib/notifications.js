@@ -1,6 +1,6 @@
 import "server-only";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
-import { sendSms, toE164, twilioSmsConfigured } from "@/lib/twilio";
+import { sendConsentedSms } from "@/lib/sms-consent";
 
 // Messages the app sends to clients on its own. Every message points to the portal
 // rather than carrying tax details, since email and text are not private channels.
@@ -28,11 +28,10 @@ export async function emailClient({ to, name, subject, text, link = "/portal" })
   return true;
 }
 
+// Only to clients who agreed to texts (scope "tax", lib/sms-consent.js); otherwise false.
 export async function textClient({ to, text }) {
-  const number = toE164(to);
-  if (!twilioSmsConfigured() || !number) return false;
-  await sendSms({ to: number, body: `InnovaCare Tax: ${text} Reply STOP to opt out.` });
-  return true;
+  if (!to) return false;
+  return sendConsentedSms({ to, scope: "tax", body: `InnovaCare Tax: ${text} Reply STOP to opt out.` }).then(() => true, () => false);
 }
 
 // r is the return as the screens see it (lib/data returnDto).

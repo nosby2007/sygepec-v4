@@ -6,6 +6,7 @@ import SlotChooser from "@/components/mobile/SlotChooser";
 import { api, tap } from "@/components/mobile/native";
 import { dollars } from "@/components/mobile/format";
 import { formatInZone } from "@/lib/timezone";
+import SmsConsent from "@/components/SmsConsent";
 
 // Book a service in the client app: service, who, day and time, then confirm. The booking
 // uses the account's name and email and shows up under Bookings.
@@ -13,7 +14,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
   const [serviceId, setServiceId] = useState(preselect);
   const [staffId, setStaffId] = useState("");
   const [slot, setSlot] = useState(null);
-  const [f, setF] = useState({ phone: "", notes: "" });
+  const [f, setF] = useState({ phone: "", notes: "", smsConsent: false });
   const [startedAt] = useState(() => Date.now());
   const [state, setState] = useState({});
   const service = services.find((s) => s.id === serviceId);

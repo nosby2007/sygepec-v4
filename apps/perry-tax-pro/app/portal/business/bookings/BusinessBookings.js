@@ -123,7 +123,7 @@ function BookingDetail({ booking: b, zone, staff, busy, onAction, onClose }) {
 }
 
 function NewBooking({ zone, staff, services, onClose, onSaved }) {
-  const [f, setF] = useState({ serviceId: services[0]?.id || "", staffId: "", date: "", time: "10:00", name: "", email: "", phone: "", notes: "" });
+  const [f, setF] = useState({ serviceId: services[0]?.id || "", staffId: "", date: "", time: "10:00", name: "", email: "", phone: "", notes: "", smsConsent: false });
   const [state, setState] = useState({});
   const set = (key) => (e) => setF({ ...f, [key]: e.target.value });
   const save = async (e) => {
@@ -150,7 +150,7 @@ function NewBooking({ zone, staff, services, onClose, onSaved }) {
             <div className="field"><label htmlFor="nb-time">Time</label><input id="nb-time" type="time" step={300} className="input" required value={f.time} onChange={set("time")} /></div>
             <div className="field full"><label htmlFor="nb-name">Customer name</label><input id="nb-name" className="input" required maxLength={100} value={f.name} onChange={set("name")} /></div>
             <div className="field"><label htmlFor="nb-email">Email</label><input id="nb-email" type="email" className="input" maxLength={254} value={f.email} onChange={set("email")} /></div>
-            <div className="field"><label htmlFor="nb-phone">Phone</label><input id="nb-phone" className="input" maxLength={30} value={f.phone} onChange={set("phone")} /></div>
+            <div className="field"><label htmlFor="nb-phone">Phone</label><input id="nb-phone" className="input" maxLength={30} value={f.phone} onChange={set("phone")} />{f.phone.trim() && <label className="row nowrap small" style={{ marginTop: 6, alignItems: "flex-start" }}><input type="checkbox" checked={f.smsConsent} onChange={(e) => setF({ ...f, smsConsent: e.target.checked })} style={{ marginTop: 3 }} /> The customer agreed to get texts about this booking (ask first; they can reply STOP anytime).</label>}</div>
             <div className="field full"><label htmlFor="nb-notes">Notes</label><input id="nb-notes" className="input" maxLength={500} value={f.notes} onChange={set("notes")} /></div>
           </div>
           {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}

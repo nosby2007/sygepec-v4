@@ -6,7 +6,8 @@ import {
 import { BusinessError, bookingSettingsOf, getOwnProfile, listOwnerBookings, listStaff, resolveBusiness, whenLabel } from "@/lib/business-booking";
 import { NOTE_KINDS, REMINDER_TEMPLATE, STAGE_KEYS, audience, customerInsights, normEmail, renderTemplate } from "@/lib/growth-shared";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
-import { sendSms, toE164, twilioSmsConfigured } from "@/lib/twilio";
+import { toE164, twilioSmsConfigured } from "@/lib/twilio";
+import { sendConsentedSms, SmsConsentError } from "@/lib/sms-consent";
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zonedParts } from "@/lib/timezone";
@@ -167,7 +168,9 @@ export async function sendReminder(session, rawBookingId, channel) {
     const to = toE164(booking.customerPhone);
     if (!to) throw new BusinessError("This booking has no valid mobile number.");
     const dto = { name: booking.customerName, service: booking.serviceName, start_ms: booking.startMs, time_zone: booking.timeZone };
-    await sendSms({ to, body: `${reminderText(dto, profile, bookingSettingsOf(profile))} Reply STOP to opt out.` }).catch(() => {
+    // Only to customers who agreed to texts from this business (lib/sms-consent.js).
+    await sendConsentedSms({ to, scope: `biz_${session.uid}`, body: `${reminderText(dto, profile, bookingSettingsOf(profile))} Reply STOP to opt out.` }).catch((error) => {
+      if (error instanceof SmsConsentError) throw new BusinessError(error.message, error.status);
       throw new BusinessError("The text provider did not accept this message. Copy the reminder and send it yourself.", 502);
     });
   }

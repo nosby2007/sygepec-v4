@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import { STRENGTH_LABELS as STRENGTH, passwordStrength as score } from "@/lib/password-policy";
+import SmsConsent from "@/components/SmsConsent";
 
 export default function AuthForm({ mode, accountType = "TAX", next = null }) {
   const isReg = mode === "register";
   const isBusiness = accountType === "BUSINESS";
-  const [f, setF] = useState({ name: "", email: "", phone: "", password: "", accountType });
+  const [f, setF] = useState({ name: "", email: "", phone: "", password: "", accountType, smsConsent: false });
   const [state, setState] = useState({});
   const [show, setShow] = useState(false);
   const router = useRouter();

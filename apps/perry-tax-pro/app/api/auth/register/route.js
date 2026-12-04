@@ -4,6 +4,7 @@ import { createDocuments, deleteFirebaseAccount, signUpWithPassword, TAX_TENANT 
 import { cleanEmail, cleanText, mutationGuard, privateHeaders } from "@/lib/security";
 import { breachCount } from "@/lib/breached-password";
 import { passwordProblems } from "@/lib/password-policy";
+import { setSmsConsent } from "@/lib/sms-consent";
 import { clientIp, limitAttempts, RateLimitError } from "@/lib/rate-limit";
 
 export async function POST(req) {
@@ -62,6 +63,8 @@ export async function POST(req) {
         },
       });
     await createDocuments(documents, auth.idToken);
+    // "Text me updates about my return" (tax accounts; business owners opt in from their profile).
+    if (accountType === "TAX" && body.smsConsent === true && phone) await setSmsConsent(phone, "tax", true, { source: "register", by: auth.localId }).catch(() => null);
     // Findable by support right away. The daily job catches any miss, so this may fail quietly.
     await indexCustomer(auth.localId).catch(() => null);
     await createSession(auth, profile);

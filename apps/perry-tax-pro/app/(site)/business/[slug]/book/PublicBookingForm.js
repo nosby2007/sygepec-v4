@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import SlotPicker from "@/components/SlotPicker";
 import { money, siteUrl } from "@/lib/business-display";
+import SmsConsent from "@/components/SmsConsent";
 import { formatInZone } from "@/lib/timezone";
 
 export default function PublicBookingForm({ slug, business, services, staff, preselect }) {
@@ -11,7 +12,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
   const [slot, setSlot] = useState(null);
   const [availability, setAvailability] = useState(null);
   const [reload, setReload] = useState(0);
-  const [f, setF] = useState({ name: "", email: "", phone: "", notes: "", company: "" });
+  const [f, setF] = useState({ name: "", email: "", phone: "", notes: "", company: "", smsConsent: false });
   const [startedAt] = useState(() => Date.now());
   const [state, setState] = useState({});
   const set = (key) => (e) => setF({ ...f, [key]: e.target.value });
@@ -109,6 +110,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           {/* Bot trap. No "company"-like id or label: browser autofill ignores autoComplete="off" and filled it for real people. */}
           <div className="hp-field" aria-hidden="true"><label htmlFor="g-hpx">Leave this empty</label><input id="g-hpx" name="hpx" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore value={f.company} onChange={set("company")} /></div>
         </div>
+        {f.phone.trim() && <SmsConsent id="g-sms" checked={f.smsConsent} onChange={(v) => setF({ ...f, smsConsent: v })} sender={business.name} what="texts about this booking (confirmation, changes and reminders)" />}
         <p className="hint">Your details go to {business.name} to manage this booking. They are not used for marketing.</p>
       </div>
       <aside className="wizard-aside stack">
