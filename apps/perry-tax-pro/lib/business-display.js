@@ -1,3 +1,4 @@
+import { displayCity, displayState } from "@/lib/directory-shared";
 // Presentation helpers shared by public business pages and the owner's screens.
 
 export const WEEK = [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [0, "Sunday"]];
@@ -19,7 +20,7 @@ export const money = (cents) => new Intl.NumberFormat("en-US", { style: "currenc
 export const mediaUrl = (path) => (path ? `/api/public/media/${path}` : null);
 
 export function addressLine(profile) {
-  return [profile.address, [profile.city, [profile.state, profile.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+  return [profile.address, [displayCity(profile.city), [displayState(profile.state), profile.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
 }
 
 // "Boho Knotless", "boho-knotless" and "knotless braids (boho)" all find the same service:
@@ -40,4 +41,20 @@ export function matchServiceByName(services, wanted) {
     if (score > bestScore) { best = s.id; bestScore = score; }
   }
   return bestScore >= 0.5 ? best : null;
+}
+
+// The site's own public address. Links people copy or scan always use it, even when the
+// page was opened on a Firebase or Cloud Run address.
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com").replace(/\/+$/, "");
+export const siteUrl = (path = "/") => new URL(path, `${SITE_URL}/`).toString();
+const OWN_HOSTS = /(^|\.)(firebaseapp\.com|web\.app|run\.app)$/i;
+
+// An owner who pasted our hosting address as their "website" gets the real domain instead.
+export function publicWebsite(url) {
+  try {
+    const u = new URL(url);
+    return OWN_HOSTS.test(u.hostname) ? siteUrl(`${u.pathname}${u.search}`) : u.toString();
+  } catch {
+    return null;
+  }
 }

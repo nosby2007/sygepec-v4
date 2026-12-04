@@ -4,6 +4,7 @@ import { COOKIE, appMarker, cookieOptions, idleExpired, mfaPending, openSession,
 import { allows, featureForPath, upgradeMessage } from "@/lib/plans";
 import { getEntitlement } from "@/lib/entitlements";
 import { isTaxHost } from "@/lib/platform";
+import { canonicalTarget } from "@/lib/canonical-host";
 
 // Runs before every signed-in page and API request:
 // - a session idle for longer than the limit is cleared and the user is sent to a page
@@ -45,13 +46,20 @@ function withCookie(request, value) {
 
 const inApp = (request) => /^\/m(\/|$)/.test(request.nextUrl.pathname);
 
+// The session work below is only for signed-in areas (the old matcher list).
+const SESSION_PATHS = /^\/(portal|admin|m)(\/|$)|^\/api\/(?!(auth\/logout|auth\/app|cron|public|payments\/confirm|stripe\/webhook))/;
+
 export async function proxy(request) {
+  // Pages opened on a Firebase Hosting address move to the site's own domain (lib/canonical-host.js).
+  const moved = canonicalTarget({ method: request.method, path: request.nextUrl.pathname, search: request.nextUrl.search, host: request.headers.get("x-forwarded-host") || request.nextUrl.host }, process.env.NEXT_PUBLIC_SITE_URL, process.env.NODE_ENV === "production");
+  if (moved) return NextResponse.redirect(moved, 301);
   // One app, two addresses: the tax subdomain opens InnovaTax at its root, the main
   // domain the InnovaCare Software home. Nothing else differs, so stop here for "/".
   if (request.nextUrl.pathname === "/") {
     const host = request.headers.get("x-forwarded-host") || request.nextUrl.host;
     return isTaxHost(host) ? NextResponse.rewrite(new URL("/tax", request.url)) : NextResponse.next();
   }
+  if (!SESSION_PATHS.test(request.nextUrl.pathname)) return NextResponse.next();
   const token = request.cookies.get(COOKIE)?.value;
   const session = await openSession(token);
   // No session, or only the native app marker of a signed-out app (lib/app-mode.js).
@@ -126,7 +134,8 @@ export async function proxy(request) {
   return response;
 }
 
-// Background requests the browser makes on its own must not count as activity.
+// Every page (for the domain redirect); static files and images are skipped. Background
+// requests the browser makes on its own still don't count as activity (SESSION_PATHS).
 export const config = {
-  matcher: ["/", "/portal/:path*", "/admin/:path*", "/m", "/m/:path*", "/api/((?!auth/logout|auth/app|cron|public|payments/confirm|stripe/webhook).*)"],
+  matcher: ["/((?!_next/|favicon\\.ico|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|txt|xml|json|webmanifest|woff2?)$).*)"],
 };

@@ -791,7 +791,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 980px) {
   .hero-grid, .est-grid, .footer-grid, .feature-split, .auth-split { grid-template-columns: 1fr; }
   .auth-aside { display: none; }
-  .grid-3, .grid-4, .steps, .stats-strip { grid-template-columns: 1fr 1fr; }
+  .grid-3, .grid-4, .steps, .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps::before { display: none; }
   .nav { display: none; }
   .shell { grid-template-columns: 1fr; }
@@ -812,7 +812,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .est-result { position: static; }
 }
 @media (max-width: 620px) {
-  .grid-2, .grid-3, .grid-4, .pricing, .steps, .form-grid { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4, .pricing, .steps, .form-grid { grid-template-columns: minmax(0, 1fr); }
   .stats-strip { grid-template-columns: 1fr 1fr; gap: 12px; }
   .stat { padding: 18px 12px; }
   .stat .big-num { font-size: 1.7rem; }

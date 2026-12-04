@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import HoursEditor from "@/components/HoursEditor";
 import { DEFAULT_BOOKING } from "@/lib/booking";
-import { mediaUrl } from "@/lib/business-display";
+import { mediaUrl, SITE_URL } from "@/lib/business-display";
 import { DIRECTORY_CATEGORIES } from "@/lib/directory-shared";
 
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Puerto_Rico"];
@@ -35,7 +35,8 @@ export default function BusinessProfileForm({ initial, prefill = null }) {
   const [saved, setSaved] = useState(Boolean(initial));
   const [newDate, setNewDate] = useState("");
   const [state, setState] = useState({});
-  const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
+  // Always the site's own domain, even when this screen was opened on a hosting address.
+  const origin = SITE_URL;
   const set = (key) => (e) => setP({ ...p, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const setRule = (key, value) => setP({ ...p, booking: { ...p.booking, [key]: value } });
   const publicUrl = `${origin}/business/${initial?.slug || p.slug}`;

@@ -207,13 +207,14 @@
 /* ---- Local business directory (/business/directory) ---------------------------------- */
 .mt-lg { margin-top: 40px; }
 .dir-page { padding-bottom: 56px; }
+.dir-page h1 { overflow-wrap: anywhere; }
 .dir-h1 { font-family: var(--font-display); font-size: clamp(1.7rem, 3.4vw, 2.4rem); margin: 10px 0 12px; color: var(--pub-navy); }
 .dir-h2 { font-family: var(--font-display); font-size: 1.3rem; margin: 0 0 14px; color: var(--pub-navy); }
 .dir-hero { background: linear-gradient(135deg, var(--pub-navy) 0%, var(--pub-navy-2) 60%, #1d4f7d 100%); color: #fff; padding: 64px 0 44px; }
 .dir-hero h1 { font-family: var(--font-display); font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.08; margin: 14px 0 12px; max-width: 760px; color: #fff; }
 .dir-hero .lead { color: rgba(255, 255, 255, 0.86); max-width: 720px; }
 .dir-hero .eyebrow { color: #fff; background: rgba(255, 255, 255, 0.12); }
-.dir-search { display: flex; flex-wrap: wrap; gap: 10px; background: var(--surface); padding: 10px; border-radius: 16px; box-shadow: 0 12px 34px rgba(15, 42, 71, 0.18); max-width: 860px; margin-top: 22px; border: 1px solid var(--pub-line); }
+.dir-search { display: flex; flex-wrap: wrap; gap: 10px; background: var(--surface); padding: 10px; border-radius: 16px; box-shadow: 0 12px 34px rgba(15, 42, 71, 0.18); max-width: 860px; margin-top: 22px; margin-bottom: 22px; border: 1px solid var(--pub-line); }
 .dir-search .input { border: 0; background: var(--surface-2); }
 .dir-search-q { flex: 2 1 260px; }
 .dir-search-city { flex: 1 1 180px; }
@@ -227,8 +228,9 @@
 .dir-tile-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(227, 162, 59, 0.16); color: var(--pub-amber-2); flex-shrink: 0; }
 .dir-tile-label { flex: 1; min-width: 0; font-size: 0.92rem; }
 .dir-tile-count { font-size: 0.75rem; color: var(--pub-muted); background: var(--pub-paper); border-radius: 99px; padding: 2px 8px; }
-.dir-card { display: flex; flex-direction: column; gap: 10px; }
-.dir-card-name { display: block; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Long names (often typed in capitals) wrap to two lines instead of widening the page. */
+.dir-card-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 1.02rem; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; }
 .dir-card-tagline { margin: 0; color: var(--pub-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dir-card-foot { margin-top: auto; align-items: center; }
 .dir-card-go { margin-left: auto; font-size: 0.82rem; font-weight: 700; color: var(--pub-navy); display: inline-flex; gap: 4px; align-items: center; }
