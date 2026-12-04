@@ -292,7 +292,7 @@ export async function changeAppointment(session, rawId, action, input = {}) {
         const to = toE164(current.phone);
         if (!to) throw new BookingError("This appointment has no valid mobile number.");
         // Only to clients who agreed to texts from InnovaCare Tax (lib/sms-consent.js).
-        await sendConsentedSms({ to, scope: "tax", body: `${text} Reply STOP to opt out.` }).catch((error) => {
+        await sendConsentedSms({ to, scope: "tax", body: `InnovaCare Tax: ${text} Reply STOP to opt out.` }).catch((error) => {
           if (error instanceof SmsConsentError) throw new BookingError(error.message, error.status);
           throw new BookingError("The text provider did not accept this message. Copy it and send it yourself.", 502);
         });
