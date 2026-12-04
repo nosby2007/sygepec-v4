@@ -29,9 +29,9 @@ function initialState(profile) {
   };
 }
 
-export default function BusinessProfileForm({ initial }) {
+export default function BusinessProfileForm({ initial, prefill = null }) {
   const router = useRouter();
-  const [p, setP] = useState(() => initialState(initial));
+  const [p, setP] = useState(() => initialState(initial || prefill));
   const [saved, setSaved] = useState(Boolean(initial));
   const [newDate, setNewDate] = useState("");
   const [state, setState] = useState({});

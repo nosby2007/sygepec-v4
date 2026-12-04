@@ -1936,14 +1936,14 @@ service cloud.firestore {
 
     // Local business directory: listings the general admin adds from public business facts.
     // The document ID is the public page slug. Readable once PUBLISHED; unclaimed until the
-    // owner claims it (claimStatus / linkedBusinessId are set by the claim flow, phase 2).
+    // owner claims it (claimStatus / linkedBusinessId are set by the claim flow in lib/directory-claims.js with the server identity; the admin can release a claim).
     match /dirListings/{slug} {
       allow get: if (resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro') || taxGeneralAdmin();
       allow list: if (resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro') || taxGeneralAdmin();
       allow create, update: if taxGeneralAdmin()
         && request.resource.data.keys().hasOnly([
           'tenantId', 'slug', 'name', 'category', 'tagline', 'description', 'phone', 'website', 'address', 'city', 'state',
-          'zip', 'hours', 'status', 'claimStatus', 'linkedBusinessId', 'source', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
+          'zip', 'hours', 'status', 'claimStatus', 'linkedBusinessId', 'claimedAt', 'claimedVia', 'source', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
         ])
         && request.resource.data.tenantId == 'perry-tax-pro'
         && request.resource.data.slug == slug

@@ -24,6 +24,9 @@ export default async function AdminDirectoryPage({ searchParams }) {
     <>
       <PageHead kicker="Website" icon="store" title="Business directory" desc="Listings you add appear in the public directory as unclaimed pages until their owner claims them. Business workspaces appear on their own once published.">
         <Link href="/business/directory" className="btn btn-ghost" target="_blank" rel="noopener noreferrer"><Icon name="eye" size={16} /> View directory</Link>
+        <Link href="/admin/directory/claims" className="btn btn-ghost"><Icon name="shield" size={16} /> Claims</Link>
+        <Link href="/admin/directory/promotions" className="btn btn-ghost"><Icon name="sparkle" size={16} /> Featured</Link>
+        <Link href="/admin/directory/collections" className="btn btn-ghost"><Icon name="layers" size={16} /> Collections</Link>
         <Link href="/admin/directory/new" className="btn btn-primary" id="dir-new"><Icon name="plus" size={16} /> Add listing</Link>
       </PageHead>
       {sp?.saved && <div className="alert alert-success"><Icon name="check" size={16} /><span>Saved. <Link href={`/business/directory/listing/${encodeURIComponent(sp.saved)}`} target="_blank" rel="noopener noreferrer">Open the public page</Link></span></div>}
@@ -56,7 +59,7 @@ export default async function AdminDirectoryPage({ searchParams }) {
           </div>
         )}
       </div>
-      <p className="hint mt">Claim and removal requests arrive in <Link href="/admin/content/messages">Website messages</Link> under &quot;List my business&quot;.</p>
+      <p className="hint mt">Owners claim listings from the listing page; claims that need a review wait in <Link href="/admin/directory/claims">Claims</Link>. Removal requests arrive in <Link href="/admin/content/messages">Website messages</Link> under &quot;List my business&quot;.</p>
     </>
   );
 }

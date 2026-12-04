@@ -1,5 +1,6 @@
 import { publishedBusinesses } from "@/lib/business-booking";
 import { publicListings } from "@/lib/directory";
+import { activeCollections } from "@/lib/directory-promo";
 import { directoryIndex, mergeEntries } from "@/lib/directory-shared";
 import { mediaUrl } from "@/lib/business-display";
 import { publicEntries } from "@/lib/cms";
@@ -19,7 +20,8 @@ export default async function sitemap() {
     publicEntries("SERVICE"), publicEntries("POST"), publicEntries("PAGE"), publicEntries("TEAM"), publicEntries("UPDATE"), publishedBusinesses(),
   ]);
   // Directory: only cities, city/category pairs and listings that have content.
-  const listings = await publicListings();
+  const [listings, collections] = await Promise.all([publicListings(), activeCollections()]);
+  const linked = new Set(businesses.map((b) => b.businessId));
   const dirIndex = directoryIndex(mergeEntries(businesses, listings));
   const fixed = [
     { path: "/", changeFrequency: "weekly", priority: 1, images: image("/photos/consult.jpg") },
@@ -47,7 +49,9 @@ export default async function sitemap() {
     ...posts.map((p) => ({ url: url(`/blog/${p.slug}`), lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.7, images: entryImages(p, "/photos/paperwork.jpg") })),
     ...dirIndex.cities.map((c) => ({ url: url(`/business/directory/${c.slug}`), changeFrequency: "weekly", priority: 0.7 })),
     ...dirIndex.pairs.map((p) => ({ url: url(`/business/directory/${p.city}/${p.category}`), changeFrequency: "weekly", priority: 0.7 })),
-    ...listings.map((l) => ({ url: url(`/business/directory/listing/${l.slug}`), lastModified: l.updatedAt || undefined, changeFrequency: "monthly", priority: 0.5 })),
+    ...collections.map((c) => ({ url: url(`/business/directory/collections/${c.slug}`), lastModified: c.updatedAt || undefined, changeFrequency: "weekly", priority: 0.6 })),
+    // A listing linked to its owner's published page redirects there, so only the page is listed.
+    ...listings.filter((l) => !(l.linkedBusinessId && linked.has(l.linkedBusinessId))).map((l) => ({ url: url(`/business/directory/listing/${l.slug}`), lastModified: l.updatedAt || undefined, changeFrequency: "monthly", priority: 0.5 })),
     ...businesses.map((b) => ({ url: url(`/business/${b.slug}`), changeFrequency: "weekly", priority: 0.7, images: image(b.coverPath ? mediaUrl(b.coverPath) : "/photos/owner.jpg") })),
   ];
 }
