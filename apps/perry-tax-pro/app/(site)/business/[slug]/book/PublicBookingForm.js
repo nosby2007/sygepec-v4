@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import SlotPicker from "@/components/SlotPicker";
-import { money } from "@/lib/business-display";
+import { money, siteUrl } from "@/lib/business-display";
 import { formatInZone } from "@/lib/timezone";
 
 export default function PublicBookingForm({ slug, business, services, staff, preselect }) {
@@ -50,7 +50,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
   };
 
   if (state.done) {
-    const link = `${window.location.origin}${state.done.manageUrl}`;
+    const link = siteUrl(state.done.manageUrl);
     return (
       <div className="glass glow-border fade-in stack" style={{ padding: 40, maxWidth: 720 }}>
         <div className="check-anim" style={{ width: 64, height: 64 }}>
