@@ -20,8 +20,11 @@ export async function textForBusiness(profile, { to, body, audience = "customer"
   const id = profile?.businessId || profile?.ownerUid;
   if (!to || !id) return false;
   // Keep the opt-out footer whole: trim the message itself if it is too long.
+  // Carriers require every text to name its sender: the business for customers, us for owners.
   const footer = " Reply STOP to opt out.";
-  const main = String(body).replace(/\s*Reply STOP to opt out\.?\s*$/i, "");
+  const sender = audience === "owner" ? "InnovaCare Business" : String(profile?.name || "").trim().slice(0, 60);
+  const raw = String(body).replace(/\s*Reply STOP to opt out\.?\s*$/i, "");
+  const main = sender && !raw.startsWith(`${sender}:`) ? `${sender}: ${raw}` : raw;
   const text = `${main.length + footer.length > 600 ? `${main.slice(0, 597 - footer.length)}…` : main}${footer}`;
   return sendConsentedSms({ to, body: text, scope: `${audience === "owner" ? "owner" : "biz"}_${id}` }).then(() => true, () => false);
 }

@@ -58,7 +58,7 @@ describe("SMS consent", () => {
     assert.equal(texts.length, 0);
     await consent.setSmsConsent("478-555-0102", "biz_smsBiz1", true, { source: "public-booking" });
     assert.equal(await notify.textForBusiness(profile, { to: "478-555-0102", body: "Your booking is confirmed." }), true);
-    assert.deepEqual(texts, [{ to: "+14785550102", body: "Your booking is confirmed. Reply STOP to opt out." }]);
+    assert.deepEqual(texts, [{ to: "+14785550102", body: "Sample Studio: Your booking is confirmed. Reply STOP to opt out." }]);
     // Another business can't use that consent.
     assert.equal(await notify.textForBusiness({ ...profile, businessId: "smsBiz2" }, { to: "478-555-0102", body: "Hi" }), false);
   });
@@ -72,6 +72,7 @@ describe("SMS consent", () => {
     await consent.setSmsConsent(profile.phone, "owner_smsBiz1", false, { source: "profile", by: "smsBiz1" });
     assert.equal(await notify.textForBusiness(profile, alert), false);
     assert.equal(texts.length, 1);
+    assert.equal(texts[0].body, "InnovaCare Business: New booking. Reply STOP to opt out.");
   });
 
   test("tax texts use the tax opt-in", async () => {
