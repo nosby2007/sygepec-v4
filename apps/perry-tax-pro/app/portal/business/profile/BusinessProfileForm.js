@@ -7,6 +7,7 @@ import HoursEditor from "@/components/HoursEditor";
 import { DEFAULT_BOOKING } from "@/lib/booking";
 import { mediaUrl, SITE_URL } from "@/lib/business-display";
 import { DIRECTORY_CATEGORIES } from "@/lib/directory-shared";
+import SmsConsent from "@/components/SmsConsent";
 
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Puerto_Rico"];
 const RULES = [
@@ -29,9 +30,10 @@ function initialState(profile) {
   };
 }
 
-export default function BusinessProfileForm({ initial, prefill = null }) {
+export default function BusinessProfileForm({ initial, prefill = null, smsAlerts: alertsOn = false }) {
   const router = useRouter();
   const [p, setP] = useState(() => initialState(initial || prefill));
+  const [smsAlerts, setSmsAlerts] = useState(alertsOn);
   const [saved, setSaved] = useState(Boolean(initial));
   const [newDate, setNewDate] = useState("");
   const [state, setState] = useState({});
@@ -45,7 +47,7 @@ export default function BusinessProfileForm({ initial, prefill = null }) {
     e.preventDefault();
     setState({ busy: true });
     const booking = { ...p.booking, ...Object.fromEntries(RULES.map(([key]) => [key, Number(p.booking[key])])), slotMinutes: Number(p.booking.slotMinutes) };
-    const res = await fetch("/api/business/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...p, booking }) });
+    const res = await fetch("/api/business/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...p, booking, smsAlerts: Boolean(smsAlerts && p.phone?.trim()) }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return setState({ error: body.error || "The profile could not be saved." });
     setP(initialState(body.profile));
@@ -105,7 +107,7 @@ export default function BusinessProfileForm({ initial, prefill = null }) {
         <div className="card stack">
           <h3>Public contact</h3>
           <div className="form-grid">
-            <div className="field"><label htmlFor="bp-phone">Phone</label><input id="bp-phone" className="input" maxLength={30} value={p.phone} onChange={set("phone")} /></div>
+            <div className="field"><label htmlFor="bp-phone">Phone</label><input id="bp-phone" className="input" maxLength={30} value={p.phone} onChange={set("phone")} />{p.phone?.trim() && <div style={{ marginTop: 6 }}><SmsConsent id="bp-sms" checked={smsAlerts} onChange={setSmsAlerts} what="texts about new, moved and cancelled bookings at this number" /></div>}</div>
             <div className="field"><label htmlFor="bp-email">Email</label><input id="bp-email" type="email" className="input" maxLength={254} value={p.email} onChange={set("email")} /></div>
             <div className="field full"><label htmlFor="bp-address">Street address</label><input id="bp-address" className="input" maxLength={150} value={p.address} onChange={set("address")} /></div>
             <div className="field"><label htmlFor="bp-city">City</label><input id="bp-city" className="input" maxLength={80} value={p.city} onChange={set("city")} /></div>

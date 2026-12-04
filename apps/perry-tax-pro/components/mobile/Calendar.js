@@ -224,7 +224,7 @@ function BookingSheet({ booking: b, timeZone, onClose, onChanged }) {
 }
 
 function NewBooking({ day, timeZone, staff, services, customers, onClose, onSaved }) {
-  const [form, setForm] = useState({ name: "", phone: "", email: "", serviceId: services[0]?.id || "", staffId: "", date: day, time: "10:00", notes: "" });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", serviceId: services[0]?.id || "", staffId: "", date: day, time: "10:00", notes: "", smsConsent: false });
   const [picking, setPicking] = useState(false);
   const [state, setState] = useState({});
   const f = (k) => (e) => setForm({ ...form, [k]: e.target.value });

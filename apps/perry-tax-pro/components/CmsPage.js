@@ -9,12 +9,14 @@ export async function cmsPageMetadata(slug) {
   return { title: entry.title, description: entry.summary, alternates: { canonical: `/${slug}` } };
 }
 
-export default async function CmsPage({ slug }) {
+// children: fixed sections shown under the CMS text (for example the SMS terms).
+export default async function CmsPage({ slug, children = null }) {
   const entry = await publicEntry("PAGE", slug);
   if (!entry) notFound();
   return (
     <main className="section container" style={{ paddingTop: 48 }}>
       <PageArticle entry={entry} />
+      {children}
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
-import { sendSms, toE164, twilioSmsConfigured } from "@/lib/twilio";
+import { sendConsentedSms } from "@/lib/sms-consent";
 import { customerMessage, ownerAlert } from "@/lib/business-notify-shared";
 
 // Messages sent on behalf of a business, branded with its name (never "InnovaCare Tax"),
@@ -14,20 +14,22 @@ export async function emailForBusiness(profile, { to, subject, text, unsubscribe
   return sendEmail({ to, subject, text, unsubscribeUrl, oneClickUrl, replyTo: profile?.email || undefined, fromName: profile?.name }).then(() => true, () => false);
 }
 
-export async function textForBusiness(profile, { to, body }) {
-  const number = toE164(to);
-  if (!twilioSmsConfigured() || !number) return false;
+// Customers get texts only if they agreed for this business (scope biz_<uid>); the owner's
+// alerts need the owner's own opt-in (scope owner_<uid>). See lib/sms-consent.js.
+export async function textForBusiness(profile, { to, body, audience = "customer" }) {
+  const id = profile?.businessId || profile?.ownerUid;
+  if (!to || !id) return false;
   // Keep the opt-out footer whole: trim the message itself if it is too long.
   const footer = " Reply STOP to opt out.";
   const main = String(body).replace(/\s*Reply STOP to opt out\.?\s*$/i, "");
   const text = `${main.length + footer.length > 600 ? `${main.slice(0, 597 - footer.length)}…` : main}${footer}`;
-  return sendSms({ to: number, body: text }).then(() => true, () => false);
+  return sendConsentedSms({ to, body: text, scope: `${audience === "owner" ? "owner" : "biz"}_${id}` }).then(() => true, () => false);
 }
 
-async function both(profile, { email, phone, message }) {
+async function both(profile, { email, phone, message, audience = "customer" }) {
   const sent = [];
   if (await emailForBusiness(profile, { to: email, subject: message.subject, text: message.text })) sent.push("email");
-  if (await textForBusiness(profile, { to: phone, body: message.sms })) sent.push("text");
+  if (await textForBusiness(profile, { to: phone, body: message.sms, audience })) sent.push("text");
   return sent;
 }
 
@@ -47,7 +49,7 @@ export async function notifyCustomer(kind, booking, profile, { manageUrl } = {})
 export async function notifyOwner(event, booking, profile) {
   try {
     const message = ownerAlert(event, booking, profile, { site: SITE });
-    return await both(profile, { email: profile?.email, phone: profile?.phone, message });
+    return await both(profile, { email: profile?.email, phone: profile?.phone, message, audience: "owner" });
   } catch (error) {
     console.warn(JSON.stringify({ event: "business.notify.owner.failed", kind: event, error: String(error?.message || error).slice(0, 200) }));
     return [];

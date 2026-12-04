@@ -11,6 +11,7 @@ import {
 } from "@/lib/booking";
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
 import { isCategory } from "@/lib/directory-shared";
+import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
@@ -112,6 +113,10 @@ export async function getOwnProfile(session) {
 export async function saveProfile(session, input) {
   const { profile, errors } = parseProfile(input);
   if (errors.length) throw new BusinessError(errors.join(" "));
+  // "Text me booking alerts at this number": the owner's own opt-in (or opt-out).
+  if (typeof input?.smsAlerts === "boolean" && profile.phone) {
+    await setSmsConsent(profile.phone, `owner_${session.uid}`, input.smsAlerts, { source: "profile", by: session.uid }).catch(() => null);
+  }
   const current = await getOwnProfile(session);
   const now = new Date().toISOString();
   const doc = {
@@ -461,6 +466,8 @@ export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) 
   });
   const token = await seal({ b: id, bid: profile.businessId, s: profile.slug, rt: guest.refreshToken }, GUEST_LINK, "400d");
   const manageUrl = `/business/${profile.slug}/booking/${token}`;
+  // The guest ticked "Text me about this booking": recorded before the first text goes out.
+  if (input.smsConsent === true && booking.customerPhone) await setSmsConsent(booking.customerPhone, `biz_${profile.businessId}`, true, { source: "public-booking" }).catch(() => null);
   // The booking is saved; messages are best-effort and never fail the request.
   await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
   return {
@@ -600,6 +607,8 @@ export async function createOwnerBooking(session, input) {
       return { writes: [createWrite(`bizBookings/${id}`, booking), ...lockWrites(session.uid, id, slotIds, now)] };
     },
   });
+  // The owner confirms the customer agreed to texts (asked in person or on the phone).
+  if (input.smsConsent === true && booking.customerPhone) await setSmsConsent(booking.customerPhone, `biz_${session.uid}`, true, { source: "owner-attested", by: session.uid }).catch(() => null);
   // A booking taken by phone still gets a written confirmation when contact details exist.
   if (input.notify !== false && (booking.customerEmail || booking.customerPhone)) await notifyCustomer("NEW", booking, profile);
   return bookingDto({ ...booking, id });

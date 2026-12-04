@@ -11,7 +11,7 @@
     "test:admin-e2e": "node --test --no-warnings --import ./test/node-hooks.mjs test/admin-ops.e2e.test.mjs",
     "test:support-e2e": "node --test --no-warnings --import ./test/node-hooks.mjs test/support.e2e.test.mjs",
     "test:rules": "node firebase/test/build-rules.mjs && firebase emulators:exec --config firebase/test/firebase.json --project demo-perry-tax --only firestore,storage \"node --test firebase/test/rules.test.mjs\"",
-    "test:integration": "node firebase/test/build-rules.mjs && firebase emulators:exec --config firebase/test/firebase.json --project demo-perry-tax --only firestore,auth,storage \"node --test --no-warnings --import ./test/node-hooks.mjs test/business.integration.test.mjs test/cms.integration.test.mjs test/growth.integration.test.mjs test/password-reset.integration.test.mjs test/directory.integration.test.mjs test/directory-claims.integration.test.mjs\"",
+    "test:integration": "node firebase/test/build-rules.mjs && firebase emulators:exec --config firebase/test/firebase.json --project demo-perry-tax --only firestore,auth,storage \"node --test --no-warnings --import ./test/node-hooks.mjs test/business.integration.test.mjs test/cms.integration.test.mjs test/growth.integration.test.mjs test/password-reset.integration.test.mjs test/directory.integration.test.mjs test/directory-claims.integration.test.mjs test/sms-consent.integration.test.mjs\"",
     "ats": "node --no-warnings --import ./test/node-hooks.mjs scripts/ats-package.mjs"
   },
   "dependencies": {

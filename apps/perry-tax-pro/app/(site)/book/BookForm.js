@@ -4,11 +4,12 @@ import { SERVICES } from "@/lib/constants";
 import { formatInZone } from "@/lib/timezone";
 import Icon from "@/components/Icon";
 import SlotPicker from "@/components/SlotPicker";
+import SmsConsent from "@/components/SmsConsent";
 
 const SERVICE_ICONS = ["user", "car", "building", "trending", "mail"];
 
 export default function BookForm({ defaults }) {
-  const [f, setF] = useState({ name: defaults.name || "", email: defaults.email || "", phone: "", service: SERVICES[0], type: "VIRTUAL", notes: "" });
+  const [f, setF] = useState({ name: defaults.name || "", email: defaults.email || "", phone: "", service: SERVICES[0], type: "VIRTUAL", notes: "", smsConsent: false });
   const [slot, setSlot] = useState(null);
   const [availability, setAvailability] = useState(null);
   const [reload, setReload] = useState(0);
@@ -43,7 +44,7 @@ export default function BookForm({ defaults }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        service: f.service, type: f.type, phone: f.phone, notes: f.notes, start: slot.start,
+        service: f.service, type: f.type, phone: f.phone, notes: f.notes, start: slot.start, smsConsent: f.smsConsent && Boolean(f.phone.trim()),
         clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     });
@@ -103,6 +104,7 @@ export default function BookForm({ defaults }) {
           <div className="field"><label htmlFor="book-phone">Phone</label><input id="book-phone" className="input" value={f.phone} onChange={set("phone")} /></div>
           <div className="field span-2"><label htmlFor="book-notes">Anything we should know?</label><textarea id="book-notes" className="textarea" value={f.notes} onChange={set("notes")} /></div>
         </div>
+        {f.phone.trim() && <SmsConsent id="book-sms" checked={f.smsConsent} onChange={(v) => setF({ ...f, smsConsent: v })} what="texts about my appointments and my tax return" />}
       </div>
       <aside className="wizard-aside stack">
         <div className="glass" style={{ padding: 24 }}>

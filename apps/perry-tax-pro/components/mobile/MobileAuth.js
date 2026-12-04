@@ -2,12 +2,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
+import SmsConsent from "@/components/SmsConsent";
 
 // Sign-in and sign-up inside the app (/m/login, /m/register), so signing out or being asked
 // to sign in never drops the user onto the website. next: an /m path to return to.
 export default function MobileAuth({ mode, next, business = false }) {
   const isReg = mode === "register";
-  const [f, setF] = useState({ name: "", email: "", phone: "", password: "" });
+  const [f, setF] = useState({ name: "", email: "", phone: "", password: "", smsConsent: false });
   const [state, setState] = useState({});
   const [show, setShow] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });

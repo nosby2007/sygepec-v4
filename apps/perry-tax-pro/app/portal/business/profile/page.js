@@ -4,6 +4,7 @@ import { getDocument } from "@/lib/firebase";
 import { listPortfolio } from "@/lib/portfolio";
 import { serviceToken } from "@/lib/service-identity";
 import { ownedListings } from "@/lib/directory-claims";
+import { hasSmsConsent } from "@/lib/sms-consent";
 import { PageHead } from "@/components/ui";
 import BusinessDetails from "@/components/business/BusinessDetails";
 import WorkGallery from "@/components/business/WorkGallery";
@@ -38,7 +39,7 @@ export default async function Page() {
       <PageHead kicker="Business" icon="megaphone" title="Public page & online booking" desc="Your profile, photos of your work, opening hours and booking rules. Nothing is public until you publish." />
       <div className="stack" style={{ gap: 24 }}>
         {prefill && <div className="alert alert-info"><span className="small">We filled in the details from your claimed listing <b>{listing.name}</b>. Check them, add your hours and photos, then publish: your page replaces the listing in the directory.</span></div>}
-        <BusinessProfileForm initial={profile} prefill={prefill} />
+        <BusinessProfileForm initial={profile} prefill={prefill} smsAlerts={profile?.phone ? await hasSmsConsent(profile.phone, `owner_${session.uid}`) : false} />
         <WorkGallery initial={photos} publicUrl={profile?.status === "PUBLISHED" ? `/business/${profile.slug}` : null} />
         <BusinessDetails initial={details(registration)} />
       </div>
