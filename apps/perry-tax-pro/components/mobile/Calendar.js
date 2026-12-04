@@ -266,6 +266,12 @@ function NewBooking({ day, timeZone, staff, services, customers, onClose, onSave
         <label className="m-field"><span>Mobile</span><input className="m-input" type="tel" inputMode="tel" value={form.phone} onChange={f("phone")} /></label>
         <label className="m-field"><span>Email</span><input className="m-input" type="email" inputMode="email" value={form.email} onChange={f("email")} /></label>
       </div>
+      {form.phone.trim() && (
+        <label className="m-check" style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, lineHeight: 1.4, margin: "0 0 12px" }}>
+          <input type="checkbox" checked={form.smsConsent} onChange={(e) => setForm({ ...form, smsConsent: e.target.checked })} style={{ marginTop: 3, flexShrink: 0 }} />
+          <span>The customer agreed to get texts about this booking (ask first; they can reply STOP anytime).</span>
+        </label>
+      )}
       <label className="m-field"><span>Service</span>
         <select className="m-input" value={form.serviceId} onChange={f("serviceId")}>{services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.durationMinutes} min · {money(s.priceCents)}</option>)}</select>
       </label>
