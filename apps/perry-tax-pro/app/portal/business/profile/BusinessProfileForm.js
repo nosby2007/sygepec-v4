@@ -6,6 +6,7 @@ import Icon from "@/components/Icon";
 import HoursEditor from "@/components/HoursEditor";
 import { DEFAULT_BOOKING } from "@/lib/booking";
 import { mediaUrl } from "@/lib/business-display";
+import { DIRECTORY_CATEGORIES } from "@/lib/directory-shared";
 
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Puerto_Rico"];
 const RULES = [
@@ -21,7 +22,7 @@ const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9
 function initialState(profile) {
   const weekdays = Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, [{ start: "09:00", end: "17:00" }]]));
   return {
-    name: "", slug: "", tagline: "", description: "", phone: "", email: "", address: "", city: "", state: "", zip: "", website: "",
+    name: "", slug: "", tagline: "", category: "", description: "", phone: "", email: "", address: "", city: "", state: "", zip: "", website: "",
     status: "DRAFT", publicBooking: false, autoConfirm: false,
     ...(profile || {}),
     booking: { ...DEFAULT_BOOKING, weekly: weekdays, ...(profile?.booking || {}) },
@@ -88,6 +89,14 @@ export default function BusinessProfileForm({ initial }) {
             <label htmlFor="bp-slug">Public link</label>
             <div className="input-icon"><Icon name="link" size={15} /><input id="bp-slug" className="input" required maxLength={40} pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={p.slug} onChange={(e) => setP({ ...p, slug: slugify(e.target.value) })} /></div>
             <span className="hint" suppressHydrationWarning>{origin}/business/{p.slug || "your-business"}. Changing it breaks links you have already shared.</span>
+          </div>
+          <div className="field">
+            <label htmlFor="bp-category">Directory category</label>
+            <select id="bp-category" className="input select" value={p.category || ""} onChange={set("category")}>
+              <option value="">Choose a category</option>
+              {DIRECTORY_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.label}</option>)}
+            </select>
+            <span className="hint">Where your business appears in the local business directory, with your city.</span>
           </div>
           <div className="field"><label htmlFor="bp-tagline">Short tagline</label><input id="bp-tagline" className="input" maxLength={140} value={p.tagline} onChange={set("tagline")} /></div>
           <div className="field"><label htmlFor="bp-desc">About the business</label><textarea id="bp-desc" className="textarea" maxLength={2000} rows={5} value={p.description} onChange={set("description")} /></div>

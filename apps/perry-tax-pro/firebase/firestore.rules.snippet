@@ -614,6 +614,35 @@ function bizImageValid(path) {
     || (path is string && path.matches('biz/' + request.auth.uid + '/public/[A-Za-z0-9_-]+[.](jpg|png|webp)'));
 }
 
+// Directory category slug (lib/directory-shared.js DIRECTORY_CATEGORIES); '' = not chosen.
+function dirCategoryValid(category) {
+  return category is string && (category == '' || category.matches('[a-z][a-z-]{1,30}[a-z]'));
+}
+
+// Local business directory: listings the general admin adds from public business facts.
+// The document ID is the public page slug. Readable once PUBLISHED; unclaimed until the
+// owner claims it (claimStatus / linkedBusinessId are set by the claim flow, phase 2).
+match /dirListings/{slug} {
+  allow get: if (resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro') || taxGeneralAdmin();
+  allow list: if (resource.data.status == 'PUBLISHED' && resource.data.tenantId == 'perry-tax-pro') || taxGeneralAdmin();
+  allow create, update: if taxGeneralAdmin()
+    && request.resource.data.keys().hasOnly([
+      'tenantId', 'slug', 'name', 'category', 'tagline', 'description', 'phone', 'website', 'address', 'city', 'state',
+      'zip', 'hours', 'status', 'claimStatus', 'linkedBusinessId', 'source', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
+    ])
+    && request.resource.data.tenantId == 'perry-tax-pro'
+    && request.resource.data.slug == slug
+    && slug.matches('[a-z0-9][a-z0-9-]{1,58}[a-z0-9]')
+    && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
+    && dirCategoryValid(request.resource.data.category) && request.resource.data.category != ''
+    && request.resource.data.status in ['PUBLISHED', 'HIDDEN']
+    && request.resource.data.claimStatus in ['UNCLAIMED', 'CLAIMED']
+    && request.resource.data.description is string && request.resource.data.description.size() <= 1200
+    && request.resource.data.hours is string && request.resource.data.hours.size() <= 400
+    && request.resource.data.updatedBy == request.auth.uid;
+  allow delete: if taxGeneralAdmin();
+}
+
 match /bizProfiles/{businessId} {
   allow get: if resource.data.status == 'PUBLISHED'
     || (businessOwner() && businessId == request.auth.uid);
@@ -623,8 +652,9 @@ match /bizProfiles/{businessId} {
     && request.resource.data.keys().hasOnly([
       'tenantId', 'businessId', 'ownerUid', 'name', 'slug', 'tagline', 'description', 'phone', 'email', 'address',
       'city', 'state', 'zip', 'website', 'logoPath', 'coverPath', 'status', 'publicBooking', 'autoConfirm', 'booking',
-      'createdAt', 'updatedAt'
+      'createdAt', 'updatedAt', 'category'
     ])
+    && dirCategoryValid(request.resource.data.get('category', ''))
     && request.resource.data.tenantId == 'perry-tax-pro'
     && request.resource.data.businessId == request.auth.uid
     && request.resource.data.ownerUid == request.auth.uid

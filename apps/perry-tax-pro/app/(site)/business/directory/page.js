@@ -1,45 +1,112 @@
-import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { PageHero } from "@/components/CmsViews";
 import { Empty } from "@/components/ui";
-import { publishedBusinesses } from "@/lib/business-booking";
-import { mediaUrl } from "@/lib/business-display";
+import { CategoryTiles, DirectorySearch, EntryGrid, JsonLd, OwnerCallout, absolute } from "@/components/Directory";
+import { directoryEntries } from "@/lib/directory";
+import { HOME_CITY, categoryForQuery, categoryOf, cityLabel, directoryIndex, isCategory, searchEntries } from "@/lib/directory-shared";
 
-export const metadata = {
-  title: "Business directory",
-  description: "Local businesses that take bookings through InnovaCare Business.",
-  alternates: { canonical: "/business/directory" },
-};
+const TITLE = "Perry, GA business directory: find and book local businesses";
+const DESCRIPTION = "Find local businesses in Perry, Warner Robins and Middle Georgia: hair braiding, barbers, nails, tax, home services and more. Book online where available.";
+
+export async function generateMetadata({ searchParams }) {
+  const sp = await searchParams;
+  const filtered = Boolean(sp?.q || sp?.city || sp?.category);
+  return {
+    title: TITLE,
+    description: DESCRIPTION,
+    alternates: { canonical: "/business/directory" },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/business/directory", type: "website" },
+    // Search result pages are for visitors; the city and category pages are what gets indexed.
+    ...(filtered ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 export default async function DirectoryPage({ searchParams }) {
-  const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const all = await publishedBusinesses();
-  const needle = q.toLowerCase();
-  const shown = needle ? all.filter((b) => `${b.name} ${b.tagline} ${b.city} ${b.state}`.toLowerCase().includes(needle)) : all;
+  const sp = await searchParams;
+  const q = String(sp?.q || "").trim().slice(0, 60);
+  const all = await directoryEntries();
+  const index = directoryIndex(all);
+  const city = index.cities.some((c) => c.slug === sp?.city) ? sp.city : "";
+  const category = isCategory(sp?.category) ? sp.category : "";
+  const searching = Boolean(q || city || category);
+
+  if (searching) {
+    const results = searchEntries(all, { q, city, category });
+    // "braids" in Perry -> point to the indexed page for that pair when it exists.
+    const suggested = categoryForQuery(q) || category;
+    const pair = suggested && index.pairs.find((p) => p.category === suggested && p.city === (city || HOME_CITY.slug));
+    const cityInfo = index.cities.find((c) => c.slug === city);
+    const heading = [category ? categoryOf(category).plural : q ? `“${q}”` : "Businesses", cityInfo ? `in ${cityLabel(cityInfo.city, cityInfo.state)}` : ""].filter(Boolean).join(" ");
+    return (
+      <main className="section container dir-page">
+        <h1 className="dir-h1">{heading}</h1>
+        <DirectorySearch cities={index.cities} q={q} city={city} />
+        <p className="small muted" style={{ margin: "14px 0" }}>{results.length} {results.length === 1 ? "result" : "results"} · <Link href="/business/directory">Clear search</Link></p>
+        {pair && <p className="small"><Link href={`/business/directory/${pair.city}/${pair.category}`} className="pub-link">See all {categoryOf(pair.category).plural.toLowerCase()} in {cityLabel(index.cities.find((c) => c.slug === pair.city).city, index.cities.find((c) => c.slug === pair.city).state)} <Icon name="arrow" size={14} /></Link></p>}
+        {results.length ? <EntryGrid entries={results} /> : (
+          <div className="card"><Empty icon="search" title="No matches yet">Try another word or city, or <Link href="/business/directory">browse every category</Link>.</Empty></div>
+        )}
+        <div className="mt-lg"><OwnerCallout /></div>
+      </main>
+    );
+  }
+
+  const home = index.cities.find((c) => c.slug === HOME_CITY.slug);
+  const bookable = all.filter((e) => e.publicBooking).slice(0, 6);
+  const local = all.filter((e) => e.citySlug === HOME_CITY.slug && !e.publicBooking).slice(0, 9);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Perry, GA business directory",
+    description: DESCRIPTION,
+    url: absolute("/business/directory"),
+  };
+
   return (
-    <main className="section container" style={{ paddingTop: 48 }}>
-      <PageHero eyebrow="InnovaCare Business" title="Business directory" summary="Local businesses you can book online." />
-      <form className="row" style={{ marginBottom: 20 }} role="search">
-        <div className="input-icon" style={{ flex: "1 1 260px", maxWidth: 420 }}><Icon name="search" size={15} /><input name="q" className="input" placeholder="Search by name or city" defaultValue={q} aria-label="Search businesses" /></div>
-        <button className="btn btn-ghost">Search</button>
-      </form>
-      {shown.length === 0 ? (
-        <div className="card"><Empty icon="building" title={q ? "No matches" : "No businesses listed yet"}>{q ? "Try another name or city." : <>Run a small business? <Link href="/business">Create a workspace</Link>.</>}</Empty></div>
-      ) : (
-        <div className="grid-3">
-          {shown.map((b) => (
-            <Link key={b.businessId} href={`/business/${b.slug}`} className="card card-hover stack-sm" style={{ color: "inherit" }}>
-              <div className="row nowrap">
-                {b.logoPath ? <Image unoptimized src={mediaUrl(b.logoPath)} alt="" width={48} height={48} className="biz-thumb" style={{ width: 48, height: 48 }} /> : <span className="biz-logo biz-logo-text" style={{ width: 48, height: 48, fontSize: "1.3rem" }}>{b.name[0]}</span>}
-                <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>{(b.city || b.state) && <span className="small muted">{[b.city, b.state].filter(Boolean).join(", ")}</span>}</div>
-              </div>
-              {b.tagline && <p className="small" style={{ margin: 0 }}>{b.tagline}</p>}
-              {b.publicBooking && <span className="pill info" style={{ alignSelf: "flex-start" }}><Icon name="calendar" size={12} /> Online booking</span>}
-            </Link>
-          ))}
+    <main className="dir-page">
+      <JsonLd data={jsonLd} />
+      <section className="dir-hero">
+        <div className="container">
+          <span className="eyebrow"><span className="dot" />Perry, Georgia · Local directory</span>
+          <h1>Find and book local businesses in Perry</h1>
+          <p className="lead">Braiders, barbers, nail techs, tax pros, home services and more, from Perry to Warner Robins. {all.length > 0 && <b>{all.length} local {all.length === 1 ? "business" : "businesses"} listed.</b>}</p>
+          <DirectorySearch cities={index.cities} />
+          {index.cities.length > 0 && (
+            <div className="dir-cities">
+              {index.cities.slice(0, 8).map((c) => <Link key={c.slug} href={`/business/directory/${c.slug}`} className="tag">{cityLabel(c.city, c.state)} · {c.count}</Link>)}
+            </div>
+          )}
         </div>
-      )}
+      </section>
+
+      <div className="section container">
+        {all.length === 0 ? (
+          <div className="card"><Empty icon="building" title="The directory opens soon">Run a business in Perry? <Link href="/business">Create your free page</Link> and be one of the first listed.</Empty></div>
+        ) : (
+          <>
+            <h2 className="dir-h2">Browse by category</h2>
+            <CategoryTiles categories={index.categories} citySlug={home ? HOME_CITY.slug : ""} pairs={index.pairs} />
+
+            {bookable.length > 0 && (
+              <section className="mt-lg">
+                <div className="row between"><h2 className="dir-h2">Book online today</h2></div>
+                <EntryGrid entries={bookable} />
+              </section>
+            )}
+
+            {local.length > 0 && (
+              <section className="mt-lg">
+                <div className="row between">
+                  <h2 className="dir-h2">More in Perry</h2>
+                  <Link href={`/business/directory/${HOME_CITY.slug}`} className="pub-link small">All of Perry <Icon name="arrow" size={14} /></Link>
+                </div>
+                <EntryGrid entries={local} showCity={false} />
+              </section>
+            )}
+          </>
+        )}
+        <div className="mt-lg"><OwnerCallout /></div>
+      </div>
     </main>
   );
 }
