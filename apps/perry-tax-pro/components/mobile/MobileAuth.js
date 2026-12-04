@@ -35,6 +35,7 @@ export default function MobileAuth({ mode, next, business = false }) {
           <>
             <label className="m-field"><span>Full name</span><input className="m-input" required autoComplete="name" value={f.name} onChange={set("name")} /></label>
             <label className="m-field"><span>Phone (optional)</span><input className="m-input" type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} /></label>
+            {!business && f.phone.trim() && <SmsConsent id="m-auth-sms" mobile checked={f.smsConsent} onChange={(v) => setF({ ...f, smsConsent: v })} />}
           </>
         )}
         <label className="m-field"><span>Email</span><input className="m-input" type="email" required autoComplete="email" inputMode="email" autoCapitalize="none" value={f.email} onChange={set("email")} /></label>

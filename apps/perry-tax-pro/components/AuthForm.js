@@ -65,6 +65,7 @@ export default function AuthForm({ mode, accountType = "TAX", next = null }) {
               <div className="field"><label htmlFor="auth-phone">Phone (optional)</label><input id="auth-phone" className="input" autoComplete="tel" value={f.phone} onChange={set("phone")} /></div>
             </div>
           )}
+          {isReg && !isBusiness && f.phone.trim() && <SmsConsent id="auth-sms" checked={f.smsConsent} onChange={(v) => setF({ ...f, smsConsent: v })} />}
           <div className="field">
             <label htmlFor="auth-email">Email</label>
             <div className="input-icon"><Icon name="mail" size={17} /><input id="auth-email" type="email" className="input" required autoComplete="email" value={f.email} onChange={set("email")} /></div>

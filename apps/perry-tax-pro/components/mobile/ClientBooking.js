@@ -78,6 +78,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
         <div className="m-line" style={{ paddingTop: 0 }}><span>Name</span><b>{me.name}</b></div>
         <div className="m-line"><span>Email</span><b style={{ overflowWrap: "anywhere" }}>{me.email}</b></div>
         <label className="m-field m-gap"><span>Mobile (optional)</span><input className="m-input" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+        {f.phone.trim() && <div style={{ marginBottom: 12 }}><SmsConsent id="m-book-sms" mobile checked={f.smsConsent} onChange={(v) => setF({ ...f, smsConsent: v })} sender={business.name} what="texts about this booking (confirmation, changes and reminders)" /></div>}
         <label className="m-field" style={{ marginBottom: 0 }}><span>Anything {business.name} should know?</span><textarea className="m-input" maxLength={500} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       </div>
 
