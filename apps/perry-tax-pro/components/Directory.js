@@ -21,12 +21,13 @@ export function EntryCard({ entry, showCity = true }) {
         <div style={{ minWidth: 0 }}>
           <b className="dir-card-name">{entry.name}</b>
           {meta && <span className="small muted truncate" style={{ display: "block" }}>{meta}</span>}
+          <EntryBadges entry={entry} />
         </div>
       </div>
       {entry.tagline && <p className="small dir-card-tagline">{entry.tagline}</p>}
       <div className="row dir-card-foot">
         {entry.publicBooking && <span className="pill info"><Icon name="calendar" size={12} /> Book online</span>}
-        {!entry.claimed && entry.phone && <span className="small muted"><Icon name="phone" size={12} /> {entry.phone}</span>}
+        {entry.kind === "listing" && entry.phone && <span className="small muted"><Icon name="phone" size={12} /> {entry.phone}</span>}
         <span className="dir-card-go">View <Icon name="arrow" size={13} /></span>
       </div>
     </Link>
@@ -100,7 +101,7 @@ export function OwnerCallout() {
       </div>
       <div className="row">
         <Link href="/business" className="btn btn-primary"><Icon name="store" size={16} /> List your business</Link>
-        <Link href={`/contact?about=${encodeURIComponent("Claim my business listing")}`} className="btn btn-ghost">Claim a listing</Link>
+        <Link href="/business/directory?claim=1" className="btn btn-ghost">Claim a listing</Link>
       </div>
     </section>
   );
@@ -108,4 +109,43 @@ export function OwnerCallout() {
 
 export function JsonLd({ data }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+}
+
+// Featured is a placement the directory chose and says so; Verified means the admin checked
+// the business or its owner passed a claim; New is a page under 30 days old.
+export function EntryBadges({ entry }) {
+  if (!entry?.featured && !entry?.verified && !entry?.isNew) return null;
+  return (
+    <span className="dir-badges">
+      {entry.featured && <span className="pill dir-featured" title="Featured by the InnovaTax directory"><Icon name="sparkle" size={11} /> Featured</span>}
+      {entry.verified && <span className="pill up" title="Owner verified"><Icon name="shield" size={11} /> Verified</span>}
+      {entry.isNew && <span className="pill info">New</span>}
+    </span>
+  );
+}
+
+export function FeaturedRow({ entries, title = "Featured in Perry" }) {
+  if (!entries.length) return null;
+  return (
+    <section className="stack-sm dir-featured-row">
+      <div className="row between"><h2 style={{ margin: 0 }}>{title}</h2><span className="hint">Chosen by the directory team · labelled &quot;Featured&quot;</span></div>
+      <EntryGrid entries={entries.slice(0, 6)} />
+    </section>
+  );
+}
+
+export function CollectionCards({ collections }) {
+  if (!collections.length) return null;
+  return (
+    <div className="dir-collections">
+      {collections.map((c) => (
+        <Link key={c.slug} href={`/business/directory/collections/${c.slug}`} className="card card-hover dir-collection" style={{ color: "inherit" }}>
+          <span className="kicker">This season</span>
+          <b>{c.title}</b>
+          {c.intro && <span className="small muted dir-card-tagline">{c.intro}</span>}
+          <span className="dir-card-go">See the list <Icon name="arrow" size={13} /></span>
+        </Link>
+      ))}
+    </div>
+  );
 }

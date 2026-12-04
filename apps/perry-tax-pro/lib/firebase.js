@@ -277,6 +277,14 @@ export async function bumpCounter(path, fields, idToken) {
   return Number(result.writeResults?.[0]?.transformResults?.[0]?.integerValue);
 }
 
+// A commitWrites() write that sets `fields` and adds one to the numeric field `fieldPath`,
+// creating the document if needed (several counters per document, unlike bumpCounter).
+export const counterWrite = (path, fields, fieldPath) => ({
+  update: { name: documentName(path), fields: encodeFields(fields) },
+  updateMask: { fieldPaths: Object.keys(fields) },
+  updateTransforms: [{ fieldPath, increment: { integerValue: "1" } }],
+});
+
 // Sets only the named fields of an existing document, leaving every other field as it is.
 export async function patchFields(path, fields, idToken) {
   const mask = Object.keys(fields).map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`).join("&");

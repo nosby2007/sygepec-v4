@@ -8,6 +8,9 @@ import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-boo
 import { publicFeedback } from "@/lib/business-growth";
 import { listPortfolio } from "@/lib/portfolio";
 import { addressLine, mediaUrl, money, weeklySummary } from "@/lib/business-display";
+import { TrackedLink } from "@/components/DirectoryTrack";
+import { countView } from "@/lib/directory-views";
+import { promoKey } from "@/lib/directory-shared";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 
@@ -34,6 +37,8 @@ export default async function BusinessProfilePage({ params }) {
   const hours = weeklySummary(profile.booking?.weekly);
   const address = addressLine(profile);
   const bookHref = `/business/${profile.slug}/book`;
+  const entryKey = promoKey("business", profile.businessId);
+  await countView(entryKey);
   // Structured data built only from what the owner entered; no ratings or claims added.
   const jsonLd = {
     "@context": "https://schema.org",
@@ -61,7 +66,7 @@ export default async function BusinessProfilePage({ params }) {
           </div>
         </div>
         {profile.publicBooking && services.length > 0 && (
-          <Link id="biz-book" href={bookHref} className="btn btn-primary btn-lg"><Icon name="calendar" size={18} /> Book online</Link>
+          <TrackedLink internal entryKey={entryKey} event="book" id="biz-book" href={bookHref} className="btn btn-primary btn-lg"><Icon name="calendar" size={18} /> Book online</TrackedLink>
         )}
       </section>
 
@@ -131,7 +136,7 @@ export default async function BusinessProfilePage({ params }) {
           <aside className="stack">
             <div className="card stack-sm">
               <h3>Contact</h3>
-              {profile.phone && <a href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`} className="row nowrap small"><Icon name="phone" size={15} />{profile.phone}</a>}
+              {profile.phone && <TrackedLink entryKey={entryKey} event="call" href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`} className="row nowrap small"><Icon name="phone" size={15} />{profile.phone}</TrackedLink>}
               {profile.email && <a href={`mailto:${profile.email}`} className="row nowrap small"><Icon name="mail" size={15} />{profile.email}</a>}
               {address && <span className="row nowrap small"><Icon name="building" size={15} />{address}</span>}
               {profile.website && <a href={profile.website} rel="noopener noreferrer nofollow" target="_blank" className="row nowrap small"><Icon name="link" size={15} />{new URL(profile.website).hostname}</a>}

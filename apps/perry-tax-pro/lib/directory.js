@@ -1,12 +1,13 @@
 import "server-only";
 import { commitWrites, createWrite, deleteWrite, getDocument, isConflict, queryCollection, replaceWrite, TAX_TENANT } from "@/lib/firebase";
 import { publishedBusinesses } from "@/lib/business-booking";
-import { listingSlugValid, mergeEntries, parseListing, rankEntries } from "@/lib/directory-shared";
+import { serviceToken } from "@/lib/service-identity";
+import { listingSlugValid, mergeEntries, parseListing, rankEntries, withBadges } from "@/lib/directory-shared";
 
 // The local business directory.
 //
 //   dirListings/{slug}   a business the general admin added from public facts. Shown as
-//                        "unclaimed" until its owner claims it (phase 2) and, once linked to
+//                        "unclaimed" until its owner claims it (lib/directory-claims.js) and, once linked to
 //                        a published workspace, hidden in favour of that workspace page.
 //
 // Public reads go through Firestore rules without a token (PUBLISHED only); writes use the
@@ -19,7 +20,7 @@ export class DirectoryError extends Error {
   }
 }
 
-const KEYS = ["tenantId", "slug", "name", "category", "tagline", "description", "phone", "website", "address", "city", "state", "zip", "hours", "status", "claimStatus", "linkedBusinessId", "source", "createdBy", "createdAt", "updatedBy", "updatedAt"];
+const KEYS = ["tenantId", "slug", "name", "category", "tagline", "description", "phone", "website", "address", "city", "state", "zip", "hours", "status", "claimStatus", "linkedBusinessId", "claimedAt", "claimedVia", "source", "createdBy", "createdAt", "updatedBy", "updatedAt"];
 const pick = (doc) => Object.fromEntries(KEYS.map((k) => [k, doc[k] ?? null]));
 
 function listingDto(doc) {
@@ -43,9 +44,18 @@ export async function publicListing(slug) {
 }
 
 // Everything the public pages show: business workspaces and admin listings in one ranked list.
+// Each entry carries its badges (featured, verified, new); featured never changes the order.
 export async function directoryEntries() {
-  const [profiles, listings] = await Promise.all([publishedBusinesses(), publicListings()]);
-  return rankEntries(mergeEntries(profiles, listings));
+  const [profiles, listings, promotions] = await Promise.all([publishedBusinesses(), publicListings(), promotionsMap()]);
+  return withBadges(rankEntries(mergeEntries(profiles, listings)), promotions);
+}
+
+// dirPromotions is server-only (lib/directory-promo.js); read with the server identity.
+export async function promotionsMap() {
+  const token = await serviceToken().catch(() => null);
+  if (!token) return {};
+  const rows = await queryCollection("dirPromotions", token, { filters: [["tenantId", "EQUAL", TAX_TENANT]], limit: 1000 }).catch(() => []);
+  return Object.fromEntries(rows.map(({ id, createTime: _c, updateTime: _u, ...data }) => [id, data]));
 }
 
 // ---- General admin -------------------------------------------------------------------
@@ -69,14 +79,14 @@ export async function saveListing(session, currentSlug, input) {
   const by = session.uid;
   try {
     if (!currentSlug) {
-      const data = { ...listing, tenantId: TAX_TENANT, claimStatus: "UNCLAIMED", linkedBusinessId: null, source: "ADMIN", createdBy: by, createdAt: now, updatedBy: by, updatedAt: now };
+      const data = { ...listing, tenantId: TAX_TENANT, claimStatus: "UNCLAIMED", linkedBusinessId: null, claimedAt: null, claimedVia: null, source: "ADMIN", createdBy: by, createdAt: now, updatedBy: by, updatedAt: now };
       await commitWrites([createWrite(`dirListings/${listing.slug}`, data)], session.idToken);
       return { slug: listing.slug };
     }
     const existing = await getListing(session, currentSlug);
     if (!existing) throw new DirectoryError("This listing no longer exists.", 404);
     const data = {
-      ...listing, tenantId: TAX_TENANT, claimStatus: existing.claimStatus || "UNCLAIMED", linkedBusinessId: existing.linkedBusinessId || null,
+      ...listing, tenantId: TAX_TENANT, claimStatus: existing.claimStatus || "UNCLAIMED", linkedBusinessId: existing.linkedBusinessId || null, claimedAt: existing.claimedAt || null, claimedVia: existing.claimedVia || null,
       source: existing.source || "ADMIN", createdBy: existing.createdBy || by, createdAt: existing.createdAt || now, updatedBy: by, updatedAt: now,
     };
     const writes = listing.slug === currentSlug
@@ -95,5 +105,21 @@ export async function saveListing(session, currentSlug, input) {
 export async function deleteListing(session, slug) {
   if (!listingSlugValid(slug)) throw new DirectoryError("Unknown listing.", 404);
   await commitWrites([deleteWrite(`dirListings/${slug}`)], session.idToken);
+  return { ok: true };
+}
+
+// Undoes an approved claim (wrong owner, business sold): the listing is unclaimed again
+// and no longer linked to the workspace. The admin's own token; rules check the role.
+export async function releaseClaim(session, slug) {
+  const existing = await getListing(session, slug);
+  if (!existing) throw new DirectoryError("This listing no longer exists.", 404);
+  const { id: _id, updateTime, ...rest } = existing;
+  const data = { ...rest, claimStatus: "UNCLAIMED", linkedBusinessId: null, claimedAt: null, claimedVia: null, updatedBy: session.uid, updatedAt: new Date().toISOString() };
+  try {
+    await commitWrites([replaceWrite(`dirListings/${slug}`, data, updateTime)], session.idToken);
+  } catch (error) {
+    if (isConflict(error)) throw new DirectoryError("This listing changed. Reload and try again.", 409);
+    throw error;
+  }
   return { ok: true };
 }

@@ -47,7 +47,16 @@ export function citySlug(city, state) {
   return s ? `${c}-${s}` : c;
 }
 
-export const cityLabel = (city, state) => [city, state].filter(Boolean).join(", ");
+export const cityLabel = (city, state) => [displayCity(city), displayState(state)].filter(Boolean).join(", ");
+
+// Owners type their city however they like ("perry", "WARNER ROBINS"). Pages show it in
+// title case; a name that already mixes cases ("McDonough") is kept as typed.
+export function displayCity(city) {
+  const text = String(city || "").replace(/\s+/g, " ").trim();
+  if (!text || (text !== text.toLowerCase() && text !== text.toUpperCase())) return text;
+  return text.toLowerCase().replace(/(^|[\s\-'.])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+export const displayState = (state) => String(state || "").trim().toUpperCase();
 
 const norm = (text) => ` ${String(text || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim()} `;
 
@@ -190,13 +199,15 @@ export function profileEntry(p) {
     name: p.name,
     tagline: p.tagline || "",
     category: isCategory(p.category) ? p.category : "",
-    city: p.city || "",
-    state: p.state || "",
+    city: displayCity(p.city),
+    state: displayState(p.state),
     citySlug: citySlug(p.city, p.state),
     href: `/business/${p.slug}`,
     logoPath: p.logoPath || null,
     publicBooking: p.publicBooking === true,
     claimed: true,
+    key: promoKey("business", p.businessId),
+    createdAt: p.createdAt || null,
   };
 }
 
@@ -207,14 +218,16 @@ export function listingEntry(l) {
     name: l.name,
     tagline: l.tagline || "",
     category: isCategory(l.category) ? l.category : "",
-    city: l.city || "",
-    state: l.state || "",
+    city: displayCity(l.city),
+    state: displayState(l.state),
     citySlug: citySlug(l.city, l.state),
     href: `/business/directory/listing/${l.slug}`,
     logoPath: null,
     publicBooking: false,
-    claimed: false,
+    claimed: l.claimStatus === "CLAIMED",
     phone: l.phone || "",
+    key: promoKey("listing", l.slug),
+    createdAt: l.createdAt || null,
   };
 }
 
@@ -240,4 +253,97 @@ export function categoryFaq(category, cityName, entries) {
     { q: `Can I book ${label} in ${cityName} online?`, a: booking.length ? `Yes. ${booking.slice(0, 3).map((e) => e.name).join(", ")}${booking.length > 3 ? " and others" : ""} take bookings online through their page.` : "Not yet through this directory. Call the business, or check back: owners can turn on online booking once they claim their page." },
     { q: "I own one of these businesses. How do I update the page?", a: "Open your listing and choose \"Claim this business\". After we verify that you own it, you can edit the details, add photos and services, and take bookings." },
   ];
+}
+// ---- Claims (phase 2) -------------------------------------------------------------
+
+export const CLAIM_METHODS = ["SMS", "REVIEW"];
+export const CLAIM_ROLES = ["Owner", "Co-owner", "Manager", "Authorized employee"];
+export const CLAIM_STATUSES = ["CODE_SENT", "PENDING", "APPROVED", "REJECTED"];
+// One claim per person per listing: asking again replaces the earlier attempt.
+export const claimId = (slug, uid) => `${slug}__${uid}`;
+
+// What the claimant tells us. A code sent to the listing's own phone proves control of the
+// business line; otherwise a person checks the proof (a Georgia registration or license
+// number, or a short note) before approving.
+export function parseClaim(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const errors = [];
+  const method = CLAIM_METHODS.includes(src.method) ? src.method : "";
+  if (!method) errors.push("Choose how to verify.");
+  const role = CLAIM_ROLES.includes(src.role) ? src.role : "";
+  if (!role) errors.push("Choose your role at the business.");
+  const evidence = clean(src.evidence, 120);
+  const note = clean(src.note, 600);
+  if (method === "REVIEW" && evidence.length < 3 && note.length < 10) errors.push("Give a registration or license number, or tell us how we can confirm you own the business.");
+  return { errors, claim: { method, role, evidence, note } };
+}
+
+// ---- Promotion (phase 3) ----------------------------------------------------------
+
+// dirPromotions/{key} and dirStats/{key}_{yyyymm} are keyed by the entry: "b_<uid>" for a
+// business workspace, "l_<slug>" for a listing.
+export const promoKey = (kind, id) => `${kind === "business" ? "b" : "l"}_${id}`;
+const PROMO_KEY = /^(b_[A-Za-z0-9]{1,128}|l_[a-z0-9][a-z0-9-]{1,58}[a-z0-9])$/;
+export const promoKeyValid = (key) => PROMO_KEY.test(String(key || ""));
+
+export const STAT_EVENTS = ["views", "call", "directions", "website", "book"];
+export const monthKey = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7).replace("-", "");
+export const lastMonthKey = (ms = Date.now()) => { const d = new Date(ms); return monthKey(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15)); };
+
+const NEW_DAYS = 30;
+export const isNewEntry = (createdAt, nowMs = Date.now()) => {
+  const t = Date.parse(createdAt || "");
+  return Number.isFinite(t) && nowMs - t < NEW_DAYS * 86_400_000 && t <= nowMs + 60_000;
+};
+
+// Featured is shown as such (labelled), in its own row; it never changes the order of the
+// regular results. Verified: the admin checked the business, or its owner passed a claim.
+export function featuredActive(promo, nowMs = Date.now()) {
+  if (!promo?.featured) return false;
+  const until = Date.parse(promo.featuredUntil || "");
+  return !promo.featuredUntil || (Number.isFinite(until) && until > nowMs);
+}
+
+export function withBadges(entries, promotions = {}, nowMs = Date.now()) {
+  return entries.map((e) => {
+    const promo = promotions[e.key];
+    return { ...e, featured: featuredActive(promo, nowMs), verified: promo?.verified === true || (e.kind === "listing" && e.claimed), isNew: isNewEntry(e.createdAt, nowMs) };
+  });
+}
+
+// ---- Seasonal collections -----------------------------------------------------------
+
+export const COLLECTION_STATUSES = ["PUBLISHED", "DRAFT"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parseCollection(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const errors = [];
+  const title = clean(src.title, 90);
+  if (title.length < 3) errors.push("Enter a title.");
+  const slug = clean(src.slug, 60) ? slugify(src.slug) : slugify(title);
+  if (!listingSlugValid(slug)) errors.push("The page address must be 3–60 lowercase letters, numbers or dashes.");
+  const categories = [...new Set((Array.isArray(src.categories) ? src.categories : []).filter(isCategory))].slice(0, 8);
+  if (!categories.length) errors.push("Pick at least one category.");
+  const cs = clean(src.citySlug, 60);
+  const city = cs ? slugify(cs) : "";
+  const startsOn = clean(src.startsOn, 10);
+  const endsOn = clean(src.endsOn, 10);
+  if (startsOn && !DATE.test(startsOn)) errors.push("Enter the start date as YYYY-MM-DD.");
+  if (endsOn && !DATE.test(endsOn)) errors.push("Enter the end date as YYYY-MM-DD.");
+  if (startsOn && endsOn && endsOn < startsOn) errors.push("The end date is before the start date.");
+  return {
+    errors,
+    collection: { title, slug, intro: clean(src.intro, 600), categories, citySlug: city, startsOn, endsOn, status: src.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT" },
+  };
+}
+
+// Dates are calendar days (YYYY-MM-DD, Perry time is close enough to UTC for a season).
+export function collectionActive(c, today = new Date().toISOString().slice(0, 10)) {
+  return c?.status === "PUBLISHED" && (!c.startsOn || c.startsOn <= today) && (!c.endsOn || c.endsOn >= today);
+}
+
+export function collectionEntries(c, entries) {
+  const cats = new Set(c?.categories || []);
+  return entries.filter((e) => cats.has(e.category) && (!c.citySlug || e.citySlug === c.citySlug));
 }
