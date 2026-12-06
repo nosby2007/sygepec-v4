@@ -15,6 +15,7 @@ import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
+import { depositPlan, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
 // Business booking. A business is identified by its owner's uid (businessId), which is
 // also the `ownerUid` already stored on existing business records, so nothing migrates.
@@ -397,7 +398,7 @@ export function throttle(key, limit, windowMs) {
   return true;
 }
 
-export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) {
+export async function createPublicBooking(slug, input, { ip = "unknown", app = null } = {}) {
   // Bots fill every field and submit instantly; people do neither.
   if (input.company || (Number(input.startedAt) && Date.now() - Number(input.startedAt) < 2500))
     throw new BusinessError("We could not confirm this booking. Please reload the page and try again.", 400);
@@ -419,6 +420,8 @@ export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) 
   if (!resources.length) throw new BusinessError("That team member doesn't offer this service.");
   const startMs = Date.parse(input.start);
   if (!Number.isFinite(startMs)) throw new BusinessError("Choose a time.");
+  // Times held by deposits nobody paid come back first; then, does this booking need one?
+  const [, deposit] = await Promise.all([releaseUnpaid(profile.businessId).catch(() => 0), depositPlan(profile.businessId, service.priceCents)]);
 
   let guest;
   try {
@@ -468,11 +471,21 @@ export async function createPublicBooking(slug, input, { ip = "unknown" } = {}) 
   const manageUrl = `/business/${profile.slug}/booking/${token}`;
   // The guest ticked "Text me about this booking": recorded before the first text goes out.
   if (input.smsConsent === true && booking.customerPhone) await setSmsConsent(booking.customerPhone, `biz_${profile.businessId}`, true, { source: "public-booking" }).catch(() => null);
+  // With a deposit the client pays now, and both sides hear about the booking once it is
+  // paid (lib/deposits.js). If Stripe can't open the page, the booking stands without one.
+  const pay = deposit
+    ? await startDeposit({ bookingId: id, booking, profile, plan: deposit, manageUrl, app }).catch((error) => {
+      console.error("Deposit page failed", error.status || "", error.code || "", error.stripeMessage || error.message);
+      return null;
+    })
+    : null;
   // The booking is saved; messages are best-effort and never fail the request.
-  await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
+  if (!pay) await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
   return {
     id,
     status,
+    depositUrl: pay?.url || null,
+    depositCents: pay?.cents || 0,
     when: whenLabel(startMs, settings.timeZone),
     manageUrl,
     token,
@@ -514,6 +527,7 @@ export async function changeGuestBooking(token, action, input = {}) {
       replaceWrite(`bizBookings/${booking.id}`, next, booking.updateTime),
       ...(booking.slotIds || []).map((slotId) => deleteWrite(`bizSlots/${slotId}`)),
     ], idToken);
+    await refundDeposit(booking.id);
     await Promise.all([notifyCustomer("CANCELLED", next, profile), notifyOwner("CANCELLED", next, profile)]);
     return bookingDto({ ...next, id: booking.id });
   }
@@ -564,10 +578,13 @@ async function commitOrConflict(writes, idToken) {
 // ---- Owner side -------------------------------------------------------------------
 
 export async function listOwnerBookings(session) {
-  const rows = await queryCollection("bizBookings", session.idToken, {
-    filters: [["businessId", "EQUAL", session.uid], ["tenantId", "EQUAL", TAX_TENANT]], limit: 1000,
-  });
-  return rows.sort((a, b) => a.startMs - b.startMs).map(bookingDto);
+  const [rows, deposits] = await Promise.all([
+    queryCollection("bizBookings", session.idToken, {
+      filters: [["businessId", "EQUAL", session.uid], ["tenantId", "EQUAL", TAX_TENANT]], limit: 1000,
+    }),
+    depositsOfBusiness(session.uid).catch(() => ({})),
+  ]);
+  return rows.sort((a, b) => a.startMs - b.startMs).map((row) => ({ ...bookingDto(row), deposit: deposits[row.id] || null }));
 }
 
 async function ownerContext(session) {
@@ -635,7 +652,7 @@ export async function changeOwnerBooking(session, rawId, action, input = {}) {
     case "cancel":
       if (!ACTIVE.includes(booking.status)) throw new BusinessError("This booking is already closed.");
       return save({ ...base, status: "CANCELLED", slotIds: [], cancelledBy: "BUSINESS", cancelReason: cleanText(input.reason, 300) || null, updatedAt: now }, release())
-        .then((dto) => tellCustomer(session, "CANCELLED", base, dto));
+        .then(async (dto) => { await refundDeposit(id); return tellCustomer(session, "CANCELLED", base, dto); });
     case "reschedule": {
       if (!ACTIVE.includes(booking.status)) throw new BusinessError("Closed bookings cannot be moved.");
       const startMs = Date.parse(input.start);

@@ -64,11 +64,11 @@ export function createPaymentCheckout({ amountCents, description, email, metadat
   }, fetcher);
 }
 
-export function createSubscriptionCheckout({ plan, cents, email, metadata, successUrl, cancelUrl }, fetcher = fetch) {
+export function createSubscriptionCheckout({ plan, product, cents, email, metadata, successUrl, cancelUrl }, fetcher = fetch) {
   return call("POST", "/checkout/sessions", {
     mode: "subscription",
     customer_email: email || undefined,
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, recurring: { interval: "month" }, product_data: { name: `InnovaCare Business ${plan}` } } }],
+    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, recurring: { interval: "month" }, ...(product ? { product } : { product_data: { name: `InnovaBook Business ${plan}` } }) } }],
     metadata,
     subscription_data: { metadata },
     success_url: successUrl,
@@ -84,11 +84,26 @@ export const getStripeCharge = (id, fetcher = fetch) => call("GET", `/charges/${
 export const getCheckoutSession = (id, fetcher = fetch) => call("GET", `/checkout/sessions/${encodeURIComponent(id)}`, null, fetcher);
 export const getSubscription = (id, fetcher = fetch) => call("GET", `/subscriptions/${encodeURIComponent(id)}`, null, fetcher);
 
-export function changeSubscriptionPlan(subscription, { plan, cents }, fetcher = fetch) {
+// One lasting Stripe product per plan, with a fixed id. Checkout archives the product it
+// makes from product_data, and Stripe refuses to switch a subscription onto an archived
+// product, so plan changes need a product that stays active.
+export async function planProduct(plan, name, fetcher = fetch) {
+  const id = `innovabook_business_${String(plan).toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+  const found = await call("GET", `/products/${id}`, null, fetcher).catch((error) => {
+    if (error instanceof StripeError && error.status === 404) return null;
+    throw error;
+  });
+  if (!found) return (await call("POST", "/products", { id, name, metadata: { plan } }, fetcher)).id;
+  if (!found.active) await call("POST", `/products/${id}`, { active: "true" }, fetcher);
+  return id;
+}
+
+export async function changeSubscriptionPlan(subscription, { plan, cents, name }, fetcher = fetch) {
+  const product = await planProduct(plan, name, fetcher);
   return call("POST", `/subscriptions/${encodeURIComponent(subscription.id)}`, {
     cancel_at_period_end: "false",
     proration_behavior: "create_prorations",
-    items: [{ id: subscription.items?.data?.[0]?.id, price_data: { currency: "usd", unit_amount: cents, recurring: { interval: "month" }, product: subscription.items?.data?.[0]?.price?.product } }],
+    items: [{ id: subscription.items?.data?.[0]?.id, price_data: { currency: "usd", unit_amount: cents, recurring: { interval: "month" }, product } }],
     metadata: { ...subscription.metadata, plan },
   }, fetcher);
 }

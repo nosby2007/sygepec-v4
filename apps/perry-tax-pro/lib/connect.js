@@ -86,7 +86,12 @@ export async function startConnect(session, app = null) {
       country: "US",
       email: session.email,
       capabilities: { card_payments: { requested: "true" }, transfers: { requested: "true" } },
-      business_profile: { name: profile?.name || undefined, product_description: "Services booked and invoiced through InnovaCare Business" },
+      // Filled in from the business page, so the owner has less to type on Stripe's form.
+      business_profile: {
+        name: profile?.name || undefined,
+        url: profile?.slug ? `${SITE}/business/${profile.slug}` : undefined,
+        product_description: "Services booked and paid through InnovaBook Business",
+      },
       metadata: { tenantId: TAX_TENANT, clientId: session.uid },
     }).catch((error) => {
       // Connect must be switched on (and its platform profile completed) in the Stripe dashboard.
@@ -147,6 +152,16 @@ export async function setTaxRates(session, input) {
   return { defaultPercent, serviceRates: rates };
 }
 
+// Part of the price clients pay when they book online: 0 (none) or 10–100 percent.
+export async function setDeposit(session, value) {
+  owner(session);
+  const { depositPercentOf } = await import("@/lib/deposits");
+  const depositPercent = depositPercentOf(value);
+  const current = (await getPayout(session.uid)) || { defaultPercent: DEFAULT_SET_ASIDE_PERCENT, serviceRates: {} };
+  await savePayout(session.uid, { ...strip(current), depositPercent });
+  return { depositPercent };
+}
+
 export async function setServiceRate(session, rawServiceId, value) {
   owner(session);
   const serviceId = safeId(rawServiceId);
@@ -204,7 +219,7 @@ export async function confirmInvoicePayment(sessionId, acct) {
   const record = await getDocument(`taxBizPayments/${id}`, token).catch(() => null);
   if (!record || record.stripeAccountId !== acct) return null;
   const profile = await getDocument(`bizProfiles/${record.clientId}`, token).catch(() => null);
-  const result = { business: profile?.name || "the business", amountCents: record.amountCents, paid: record.status === "PAID" };
+  const result = { business: profile?.name || "the business", amountCents: record.amountCents, paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
   if (result.paid) return result;
   const checkout = await call("GET", `/checkout/sessions/${encodeURIComponent(id)}`, null, fetch, acct).catch(() => null);
   if (!checkout || checkout.payment_status !== "paid" || checkout.amount_total !== record.amountCents) return result;
@@ -222,6 +237,8 @@ export async function confirmInvoicePayment(sessionId, acct) {
     ...strip(record), status: "PAID", paidAt: now.toISOString(), entryId, periodKey: periodOf(date).key,
     setAsideCents: setAsideCents(record.amountCents, record.setAsidePercent), stripePaymentIntent: checkout.payment_intent || null,
   }, token);
+  // A booking deposit: the booking now stands, and both sides hear about it.
+  if (record.kind === "BOOKING_DEPOSIT" && record.bookingId) await (await import("@/lib/deposits")).depositPaid(record.bookingId, token).catch(() => null);
   return { ...result, paid: true };
 }
 

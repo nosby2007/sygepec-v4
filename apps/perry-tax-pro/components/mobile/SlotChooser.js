@@ -4,7 +4,8 @@ import { formatInZone } from "@/lib/timezone";
 
 // Day strip plus open start times for one business service, in the business's time zone.
 // exclude: a booking being moved, so its own time counts as free.
-export default function SlotChooser({ slug, serviceId, staffId, exclude, value, onChange }) {
+// onDeposit: told the deposit (cents, 0 for none) the business asks for this service.
+export default function SlotChooser({ slug, serviceId, staffId, exclude, value, onChange, onDeposit }) {
   const [availability, setAvailability] = useState(null);
   const [day, setDay] = useState(null);
 
@@ -21,6 +22,10 @@ export default function SlotChooser({ slug, serviceId, staffId, exclude, value, 
       .catch((error) => { if (!cancelled) setAvailability({ error: error.message }); });
     return () => { cancelled = true; };
   }, [slug, serviceId, staffId, exclude]);
+
+  useEffect(() => {
+    if (availability && !availability.error) onDeposit?.(availability.depositCents || 0);
+  }, [availability, onDeposit]);
 
   if (!availability) return <p className="m-sub">Loading open times…</p>;
   if (availability.error) return <div className="m-alert">{availability.error}</div>;

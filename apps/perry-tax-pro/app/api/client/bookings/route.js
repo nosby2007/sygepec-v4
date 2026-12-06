@@ -1,4 +1,4 @@
-import { getFirebaseSession } from "@/lib/auth";
+import { appMode, getFirebaseSession } from "@/lib/auth";
 import { BusinessError } from "@/lib/business-booking";
 import { bookAsClient, listClientBookings } from "@/lib/client-bookings";
 import { mutationGuard, privateHeaders } from "@/lib/security";
@@ -29,7 +29,7 @@ export async function POST(req) {
   const { slug, ...input } = await req.json().catch(() => ({}));
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
   try {
-    return Response.json(await bookAsClient(session, String(slug || ""), input, { ip }), { status: 201, headers: privateHeaders });
+    return Response.json(await bookAsClient(session, String(slug || ""), input, { ip, app: await appMode() }), { status: 201, headers: privateHeaders });
   } catch (error) {
     return fail(error, "The booking could not be saved. Please try again.");
   }

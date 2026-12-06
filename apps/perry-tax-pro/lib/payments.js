@@ -6,7 +6,7 @@ import {
 } from "@/lib/billing";
 import { serviceToken } from "@/lib/service-identity";
 import {
-  changeSubscriptionPlan, createPaymentCheckout, createSubscriptionCheckout, getCheckoutSession, getSubscription,
+  changeSubscriptionPlan, planProduct, createPaymentCheckout, createSubscriptionCheckout, getCheckoutSession, getSubscription,
   setCancelAtPeriodEnd, stripeConfigured,
 } from "@/lib/stripe";
 import { cleanText, safeId } from "@/lib/security";
@@ -211,12 +211,16 @@ export async function startSubscription(session, plan, app = null) {
   if (billing?.subscriptionId && ACTIVE_SUBSCRIPTION.has(billing.status)) {
     // Already subscribed: switch the plan on the same subscription, prorated.
     const sub = await getSubscription(billing.subscriptionId);
-    await changeSubscriptionPlan(sub, { plan, cents: chosen.cents }).catch(() => { throw new PaymentError("The plan could not be changed. Please try again.", 502); });
+    await changeSubscriptionPlan(sub, { plan, cents: chosen.cents, name: `InnovaBook Business ${chosen.name}` }).catch((error) => {
+      console.error("Plan change failed", error.status || "", error.code || "", error.stripeMessage || error.message);
+      throw new PaymentError("The plan could not be changed. Please try again.", 502);
+    });
     await syncBilling(session.uid, sub.id);
     return { changed: true };
   }
+  const product = await planProduct(plan, `InnovaBook Business ${chosen.name}`).catch(() => null);
   const checkout = await createSubscriptionCheckout({
-    plan: chosen.name, cents: chosen.cents, email: session.email,
+    plan: chosen.name, product, cents: chosen.cents, email: session.email,
     metadata: { clientId: session.uid, plan, tenantId: TAX_TENANT },
     ...checkoutReturns("/portal/business/plan", app),
   }).catch(() => { throw new PaymentError("The payment page could not be opened. Please try again.", 502); });

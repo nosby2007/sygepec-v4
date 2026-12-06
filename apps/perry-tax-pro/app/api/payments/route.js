@@ -3,7 +3,7 @@ import { appMode, getFirebaseSession } from "@/lib/auth";
 import {
   PaymentError, chooseRefundTransfer, setFee, setSubscriptionCancel, startCheckout, startSubscription,
 } from "@/lib/payments";
-import { ConnectError, invoicePayLink, payoutDashboard, setServiceRate, setTaxRates, startConnect } from "@/lib/connect";
+import { ConnectError, invoicePayLink, payoutDashboard, setDeposit, setServiceRate, setTaxRates, startConnect } from "@/lib/connect";
 import { ServiceIdentityError } from "@/lib/service-identity";
 import { mutationGuard, privateHeaders } from "@/lib/security";
 import { mayEditCase } from "@/lib/staff";
@@ -27,6 +27,7 @@ const ACTIONS = {
   taxRates: (s, b) => setTaxRates(s, b),
   invoiceLink: (s, b) => invoicePayLink(s, b.invoiceId, b.serviceId),
   serviceRate: (s, b) => setServiceRate(s, b.serviceId, b.percent),
+  deposit: (s, b) => setDeposit(s, b.percent),
 };
 
 export async function POST(req) {

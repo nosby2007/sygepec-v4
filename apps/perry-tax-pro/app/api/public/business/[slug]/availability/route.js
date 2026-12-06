@@ -1,4 +1,5 @@
 import { listBizLocks, publicAvailability, publicServices, publicStaff, resolveBusiness, bookingSettingsOf } from "@/lib/business-booking";
+import { depositPlan, releaseUnpaid } from "@/lib/deposits";
 import { safeId } from "@/lib/security";
 import { addDays, zonedParts, zonedTimeToUtc, zoneLabel } from "@/lib/timezone";
 
@@ -21,6 +22,8 @@ export async function GET(req, { params }) {
     const days = Math.min(Math.max(Number(q.get("days")) || 14, 1), 31);
     const fromMs = zonedTimeToUtc(from, "00:00", settings.timeZone).getTime() - 86_400_000;
     const toMs = zonedTimeToUtc(addDays(from, days), "00:00", settings.timeZone).getTime() + 86_400_000;
+    // Times held by unpaid deposits come back before the open times are read.
+    const [, deposit] = await Promise.all([releaseUnpaid(profile.businessId).catch(() => 0), depositPlan(profile.businessId, service.priceCents).catch(() => null)]);
     const locks = await listBizLocks(null, profile.businessId, fromMs, toMs);
     const result = publicAvailability({
       profile, service, staff, staffId: safeId(q.get("staff")) || null, from, days, nowMs: Date.now(), locks,
@@ -30,6 +33,7 @@ export async function GET(req, { params }) {
       timeZone: settings.timeZone,
       zoneLabel: zoneLabel(settings.timeZone),
       minutes: service.durationMinutes,
+      depositCents: deposit?.cents || 0,
       days: result.map((d) => ({ date: d.date, slots: d.slots.map(({ start, time }) => ({ start, time })) })),
     }, { headers });
   } catch {

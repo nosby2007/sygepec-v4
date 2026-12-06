@@ -11,12 +11,12 @@ import { addressLine } from "@/lib/business-display";
 // the public page makes (same rules, same manage link); the client additionally keeps a
 // private clientBookings/{id} row holding that sealed link, so "My bookings" can open it.
 
-export async function bookAsClient(session, slug, input, { ip }) {
-  const booked = await createPublicBooking(slug, { ...input, name: input.name || session.name, email: session.email }, { ip });
+export async function bookAsClient(session, slug, input, { ip, app = null }) {
+  const booked = await createPublicBooking(slug, { ...input, name: input.name || session.name, email: session.email }, { ip, app });
   // The booking is made either way; a failed index write only hides it from "My bookings".
   const linked = await setDocument(`clientBookings/${booked.id}`, clientBookingRecord(session.uid, booked, new Date().toISOString()), session.idToken, { createOnly: true })
     .then(() => true, () => false);
-  return { id: booked.id, status: booked.status, when: booked.when, linked, manageUrl: linked ? null : booked.manageUrl };
+  return { id: booked.id, status: booked.status, when: booked.when, linked, manageUrl: linked ? null : booked.manageUrl, depositUrl: booked.depositUrl, depositCents: booked.depositCents };
 }
 
 async function ownRow(session, rawId) {
