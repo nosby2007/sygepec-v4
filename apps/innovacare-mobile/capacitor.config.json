@@ -3,9 +3,13 @@
   "appName": "InnovaCare Business",
   "webDir": "www",
   "server": {
-    "url": "https://perry-tax-pro-sygepec-v4.web.app/m",
+    "url": "https://innovacaresoftware.com/m",
     "errorPath": "offline.html",
-    "allowNavigation": ["perry-tax-pro-sygepec-v4.web.app"]
+    "allowNavigation": [
+      "innovacaresoftware.com",
+      "www.innovacaresoftware.com",
+      "perry-tax-pro-sygepec-v4.web.app"
+    ]
   },
   "ios": {
     "contentInset": "never",
@@ -27,5 +31,6 @@
       "backgroundColor": "#ffffff",
       "overlaysWebView": false
     }
-  }
+  },
+  "appendUserAgent": "InnovaCareBusinessApp/1.1"
 }

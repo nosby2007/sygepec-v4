@@ -10,7 +10,19 @@ export const APP_SCHEMES = { client: "innovacare", business: "innovacarebusiness
 // Where Stripe returns someone who started in a native app.
 export const appReturn = (mode, status) => `/pay/back?app=${mode}&status=${status}`;
 
-export const appHome = (mode) => (mode === "business" ? "/m/business/appointments" : "/m/client");
+// The native shells add their name to the WebView's user agent (appendUserAgent in each
+// app's capacitor.config.json). Unlike the cookie marker it never changes with the page
+// shown, so it is what keeps the business app and the client app apart. Older installs
+// without it fall back to the marker.
+export const APP_AGENTS = { business: "InnovaCareBusinessApp", client: "InnovaCareClientApp" };
+export function appFromUserAgent(ua = "") {
+  const value = String(ua || "");
+  if (value.includes(APP_AGENTS.business)) return "business";
+  if (value.includes(APP_AGENTS.client)) return "client";
+  return null;
+}
+
+export const appHome =(mode) => (mode === "business" ? "/m/business/appointments" : "/m/client");
 export const appSignIn = (mode) => `/m/login?next=${encodeURIComponent(appHome(mode))}`;
 
 // Which app a mobile screen belongs to, from its path (and the sign-in screen's next).

@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
-import { getFirebaseSession } from "@/lib/auth";
+import { getFirebaseSession, nativeApp, hasBusinessAccess } from "@/lib/auth";
 
-// Opens the tabs that fit the account: business owners get their business app, tax
-// clients the client app (Explore, Bookings, Taxes), preparers the web workspace.
+// The apps' front door. The client app always opens Explore. The business app (and a
+// phone browser) needs a business account: business owners get their tabs, a client
+// account signed in to the business app is told to use the client app (/m/switch).
 export default async function Page() {
-  const s = await getFirebaseSession();
-  // Only the business app starts here (the client app opens /m/client), so its sign-up makes a business account.
+  const [s, app] = await Promise.all([getFirebaseSession(), nativeApp()]);
+  if (app === "client") redirect("/m/client");
   if (!s) redirect("/m/login?next=/m/business/appointments");
   if (s.role === "PREPARER") redirect("/admin");
-  redirect(s.accountType === "BUSINESS" ? "/m/business/appointments" : "/m/client");
+  if (hasBusinessAccess(s)) redirect("/m/business/appointments");
+  redirect(app === "business" ? "/m/switch" : "/m/client");
 }

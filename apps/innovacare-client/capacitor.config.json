@@ -3,9 +3,11 @@
   "appName": "InnovaCare",
   "webDir": "www",
   "server": {
-    "url": "https://perry-tax-pro-sygepec-v4.web.app/m/client",
+    "url": "https://innovacaresoftware.com/m/client",
     "errorPath": "offline.html",
     "allowNavigation": [
+      "innovacaresoftware.com",
+      "www.innovacaresoftware.com",
       "perry-tax-pro-sygepec-v4.web.app"
     ]
   },
@@ -29,5 +31,6 @@
       "backgroundColor": "#ffffff",
       "overlaysWebView": false
     }
-  }
+  },
+  "appendUserAgent": "InnovaCareClientApp/1.1"
 }

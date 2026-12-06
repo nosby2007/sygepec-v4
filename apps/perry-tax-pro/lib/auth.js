@@ -1,10 +1,10 @@
 import "server-only";
 import { supportMember } from "@/lib/support-settings";
 import { serviceToken } from "@/lib/service-identity";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDocument, refreshIdToken } from "@/lib/firebase";
-import { APP_MODES, appSignIn } from "@/lib/app-mode";
+import { APP_MODES, appFromUserAgent, appSignIn } from "@/lib/app-mode";
 import { COOKIE, appMarker, cookieOptions, idleExpired, mfaPending, openSession, sealSession, sessionRevoked } from "@/lib/session-token";
 
 // mfa: "ok", or "verify" / "setup" while the second sign-in step is still owed.
@@ -43,7 +43,8 @@ export async function destroySession() {
 export async function setAppMode(mode) {
   const store = await cookies();
   const session = await openSession(store.get(COOKIE)?.value);
-  const app = mode === "auto" ? session?.app || "client" : mode;
+  // The app named in the user agent wins over what the page guessed.
+  const app = (await nativeApp()) || (mode === "auto" ? session?.app || "client" : mode);
   if (!APP_MODES.includes(app) || session?.app === app) return;
   const { exp: _e, iat: _i, ...rest } = session || {};
   const keep = rest.uid && !idleExpired(rest) ? rest : {};
@@ -137,7 +138,12 @@ export async function getSession() {
 
 // "client" or "business" inside the native apps, otherwise null (see lib/app-mode.js).
 export async function appMode() {
-  return appMarker(await openSession((await cookies()).get(COOKIE)?.value))?.app || null;
+  return (await nativeApp()) || appMarker(await openSession((await cookies()).get(COOKIE)?.value))?.app || null;
+}
+
+// The native app named in the user agent (new installs only), or null in a browser.
+export async function nativeApp() {
+  return appFromUserAgent((await headers()).get("user-agent"));
 }
 
 // Inside the apps a missing session goes to the app's own sign-in screen.

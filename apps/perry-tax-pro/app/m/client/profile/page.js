@@ -2,14 +2,14 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import SignOut from "@/components/mobile/SignOut";
 import { initials } from "@/components/mobile/format";
-import { getFirebaseSession } from "@/lib/auth";
+import { getFirebaseSession, nativeApp } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
 
 export const metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const [session, site] = await Promise.all([getFirebaseSession(), getSiteSettings().catch(() => null)]);
+  const [session, site, native] = await Promise.all([getFirebaseSession(), getSiteSettings().catch(() => null), nativeApp()]);
   const row = (href, icon, title, text, external = false) => {
     const inner = (<><div className="m-row-icon"><Icon name={icon} size={24} /></div><div className="m-row-text"><b>{title}</b>{text && <span>{text}</span>}</div><Icon name="chevron" size={18} className="m-chev" /></>);
     return external ? <a key={title} className="m-row" href={href}>{inner}</a> : <Link key={title} className="m-row" href={href}>{inner}</Link>;
@@ -38,7 +38,10 @@ export default async function Page() {
         <div className="m-list m-gap-b">
           {row("/m/client/bookings", "calendar", "My bookings", "Upcoming and past")}
           {row("/m/client/taxes", "receipt", "My taxes", "Return status and documents")}
-          {session.accountType === "BUSINESS" && row("/m/business/appointments", "store", "My business", "Open your business tabs")}
+          {/* In the client app the business tabs live in the other app (InnovaCare Business). */}
+          {session.accountType === "BUSINESS" && (native === "client"
+            ? row("innovacarebusiness://open", "store", "My business", "Open the InnovaCare Business app", true)
+            : row("/m/business/appointments", "store", "My business", "Open your business tabs"))}
           {row(session.accountType === "BUSINESS" ? "/portal/business" : "/portal/security", "lock", "Security", "Password and two-step sign-in", true)}
           {row("/portal/support", "help", "Support", "Ask for help and see our replies")}
           {row("/m/account/delete", "x", "Delete account", "Remove your account and sign-in")}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appSignIn } from "@/lib/app-mode";
+import { appFromUserAgent, appSignIn } from "@/lib/app-mode";
 import { COOKIE, appMarker, cookieOptions, idleExpired, mfaPending, openSession, sealSession } from "@/lib/session-token";
 import { allows, featureForPath, upgradeMessage } from "@/lib/plans";
 import { getEntitlement } from "@/lib/entitlements";
@@ -46,13 +46,21 @@ function withCookie(request, value) {
 
 const inApp = (request) => /^\/m(\/|$)/.test(request.nextUrl.pathname);
 
+// A native app: named in the user agent (new installs) or marked in the session (lib/app-mode.js).
+async function fromNativeApp(request) {
+  if (appFromUserAgent(request.headers.get("user-agent"))) return true;
+  return Boolean(appMarker(await openSession(request.cookies.get(COOKIE)?.value)));
+}
+
 // The session work below is only for signed-in areas (the old matcher list).
 const SESSION_PATHS = /^\/(portal|admin|m)(\/|$)|^\/api\/(?!(auth\/logout|auth\/app|cron|public|payments\/confirm|stripe\/webhook))/;
 
 export async function proxy(request) {
   // Pages opened on a Firebase Hosting address move to the site's own domain (lib/canonical-host.js).
   const moved = canonicalTarget({ method: request.method, path: request.nextUrl.pathname, search: request.nextUrl.search, host: request.headers.get("x-forwarded-host") || request.nextUrl.host }, process.env.NEXT_PUBLIC_SITE_URL, process.env.NODE_ENV === "production");
-  if (moved) return NextResponse.redirect(moved, 301);
+  // Except inside the native apps: the address they run on is their whole world, and a page
+  // moved to another domain would open in the phone's browser, signed out.
+  if (moved && !(await fromNativeApp(request))) return NextResponse.redirect(moved, 301);
   // One app, two addresses: the tax subdomain opens InnovaTax at its root, the main
   // domain the InnovaCare Software home. Nothing else differs, so stop here for "/".
   if (request.nextUrl.pathname === "/") {
