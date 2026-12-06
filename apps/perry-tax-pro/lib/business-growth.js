@@ -10,6 +10,7 @@ import { toE164, twilioSmsConfigured } from "@/lib/twilio";
 import { sendConsentedSms, SmsConsentError } from "@/lib/sms-consent";
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
 import { seal, unseal } from "@/lib/sealed";
+import { planImport } from "@/lib/customer-import";
 import { formatInZone, zonedParts } from "@/lib/timezone";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
@@ -18,6 +19,8 @@ const DAY = 86_400_000;
 export const emailHash = (email) => crypto.createHash("sha256").update(normEmail(email)).digest("hex");
 const strip = ({ id: _i, createTime: _c, updateTime: _u, ...data }) => data;
 const mine = (session, field = "ownerUid") => [[field, "EQUAL", session.uid], ["tenantId", "EQUAL", TAX_TENANT]];
+// The most clients one business keeps (imports stop there).
+const CUSTOMER_LIMIT = 3000;
 
 // ---- Loading ------------------------------------------------------------------------
 
@@ -25,7 +28,7 @@ export async function loadGrowth(session) {
   const [profile, bookings, customers, invoices, services, staff, feedback, requests, campaigns, optOuts, entries] = await Promise.all([
     getOwnProfile(session),
     listOwnerBookings(session),
-    queryCollection("taxBusinessCustomers", session.idToken, { filters: mine(session), limit: 1000 }),
+    queryCollection("taxBusinessCustomers", session.idToken, { filters: mine(session), limit: CUSTOMER_LIMIT }),
     queryCollection("taxBusinessInvoices", session.idToken, { filters: mine(session), limit: 1000 }),
     queryCollection("taxBusinessServices", session.idToken, { filters: mine(session), limit: 500 }),
     listStaff(session),
@@ -106,6 +109,35 @@ export async function saveCustomer(session, rawId, input) {
   return { id, ...next };
 }
 
+// Customers from a spreadsheet or the phone's contacts (read in the browser, see
+// lib/customer-import.js). Checked again here; people already in the book (same email or
+// phone) are skipped. Imported people start without marketing consent: a list is not proof
+// they agreed to promotions.
+const IMPORT_BATCH = 400;
+export async function importCustomers(session, list) {
+  if (!Array.isArray(list) || list.length === 0) throw new BusinessError("The file has no customers to add.");
+  if (list.length > IMPORT_BATCH) throw new BusinessError(`Send at most ${IMPORT_BATCH} customers at a time.`);
+  const existing = await queryCollection("taxBusinessCustomers", session.idToken, { filters: mine(session), limit: CUSTOMER_LIMIT });
+  if (existing.length >= CUSTOMER_LIMIT) throw new BusinessError(`Your client book is full (${CUSTOMER_LIMIT} clients).`);
+  const parsed = [];
+  let invalid = 0;
+  for (const raw of list.slice(0, CUSTOMER_LIMIT - existing.length)) {
+    const { customer, errors } = parseCustomer({
+      name: raw?.name, phone: raw?.phone, email: raw?.email, notes: raw?.notes, tags: Array.isArray(raw?.tags) ? raw.tags : [],
+      stage: "ACTIVE", source: "import",
+    });
+    if (errors.length) invalid++;
+    else parsed.push(customer);
+  }
+  const { fresh, duplicates, invalid: badEmail } = planImport(parsed, existing);
+  const now = new Date().toISOString();
+  const writes = fresh.map((customer) => createWrite(`taxBusinessCustomers/${crypto.randomUUID()}`, {
+    tenantId: TAX_TENANT, ownerUid: session.uid, ...customer, marketingConsent: false, consentAt: null, consentSource: null, createdAt: now, updatedAt: now,
+  }));
+  if (writes.length) await commitWrites(writes, session.idToken);
+  return { added: writes.length, skipped: duplicates.length, invalid: invalid + badEmail.length };
+}
+
 export async function addCustomerNote(session, rawId, input) {
   const id = safeId(rawId);
   const customer = id ? await getDocument(`taxBusinessCustomers/${id}`, session.idToken).catch(() => null) : null;
@@ -128,7 +160,7 @@ export async function customerFromBooking(session, rawBookingId) {
   const id = safeId(rawBookingId);
   const booking = id ? await getDocument(`bizBookings/${id}`, session.idToken).catch(() => null) : null;
   if (!booking || booking.businessId !== session.uid) throw new BusinessError("Booking not found.", 404);
-  const existing = await queryCollection("taxBusinessCustomers", session.idToken, { filters: mine(session), limit: 1000 });
+  const existing = await queryCollection("taxBusinessCustomers", session.idToken, { filters: mine(session), limit: CUSTOMER_LIMIT });
   const match = booking.customerEmail && existing.find((c) => normEmail(c.email) === normEmail(booking.customerEmail));
   if (match) return { id: match.id, existed: true };
   // Booking online is not marketing consent: the customer starts without it.
