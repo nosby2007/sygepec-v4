@@ -2,7 +2,7 @@
   "name": "innovacare-mobile",
   "version": "1.0.0",
   "private": true,
-  "description": "InnovaCare business app: the Android/iOS shell around the /m screens of the Perry Tax Pro site.",
+  "description": "InnovaBook Business app: the Android/iOS shell around the /m screens of the Perry Tax Pro site.",
   "scripts": {
     "sync": "cap sync",
     "android": "cap open android",

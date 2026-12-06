@@ -1,4 +1,4 @@
-# InnovaCare Business app (Android and iOS)
+# InnovaBook Business app (Android and iOS)
 
 A Capacitor shell around the mobile screens of the Perry Tax Pro site (`/m`). The screens,
 data and sign-in all live on the site, so a website deploy updates the app at once; a new
@@ -6,7 +6,7 @@ store release is only needed for native changes (icon, permissions, plugins).
 
 - Business owners: Appointments, Clients, Checkout, Marketing, Profile (+ Settings, Help,
   Growth levels). Opens at `/m/business/appointments`.
-- Tax clients and customers use the separate InnovaCare client app (`../innovacare-client`,
+- Tax clients and customers use the separate InnovaBook client app (`../innovacare-client`,
   `/m/client`); a client who signs in here is sent there.
 - Native: share sheet (`@capacitor/share`), haptics, status bar, splash, camera for photos.
   The site calls them through `window.Capacitor` (see `components/mobile/native.js`).
@@ -14,8 +14,8 @@ store release is only needed for native changes (icon, permissions, plugins).
 
 | Setting | Value |
 |---|---|
-| App ID | `com.innovacaretax.business` |
-| Name | InnovaCare Business |
+| App ID | `com.innovabook.business` |
+| Name | InnovaBook Business |
 | Start URL | `https://perry-tax-pro-sygepec-v4.web.app/m` (`capacitor.config.json`) |
 | Capacitor | 8.5.3 |
 
@@ -81,8 +81,8 @@ created on Windows with `npx cap add ios`; Codemagic builds it on its Macs from
 3. Codemagic > Team settings > Integrations > Developer Portal: add the key under the name
    **InnovaCare App Store Connect** (the name `codemagic.yaml` uses).
 4. App Store Connect > Apps > **+**: create one app per bundle ID,
-   `com.innovacaretax.business` (InnovaCare Business) and `com.innovacaretax.client`
-   (InnovaCare). Codemagic registers the bundle IDs and signing certificates itself.
+   `com.innovabook.business` (InnovaBook Business) and `com.innovabook.app`
+   (InnovaBook). Codemagic registers the bundle IDs and signing certificates itself.
 5. Start `ios-business-testflight`. The build shows up in TestFlight about 15 min later;
    add testers there.
 

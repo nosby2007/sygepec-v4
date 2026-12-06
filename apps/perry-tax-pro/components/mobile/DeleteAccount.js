@@ -21,7 +21,7 @@ export default function DeleteAccount({ done }) {
       <div className="m-card">
         <h3>{state.result === "deleted" ? "Your account is deleted" : "We received your request"}</h3>
         <p>{state.result === "deleted"
-          ? "Your account and sign-in are gone. Thank you for using InnovaCare."
+          ? "Your account and sign-in are gone. Thank you for using InnovaBook."
           : "We found records that need a person to review, so our team will finish this and let you know within 30 days. You are now signed out."}</p>
         <a className="m-btn m-gap" href={done}>Done</a>
       </div>

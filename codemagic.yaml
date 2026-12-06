@@ -1,4 +1,4 @@
-# iOS builds for the two InnovaCare Capacitor apps, on Codemagic's cloud Macs.
+# iOS builds for the two InnovaBook Capacitor apps, on Codemagic's cloud Macs.
 # Guide: apps/innovacare-mobile/README.md ("iOS with Codemagic").
 #
 # ios-*-check      No Apple account needed. Compiles the app unsigned and keeps a Simulator
@@ -53,7 +53,7 @@ definitions:
 
 workflows:
   ios-business-check:
-    name: InnovaCare Business, iOS check (unsigned)
+    name: InnovaBook Business, iOS check (unsigned)
     instance_type: mac_mini_m2
     max_build_duration: 45
     working_directory: apps/innovacare-mobile
@@ -71,7 +71,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   ios-client-check:
-    name: InnovaCare client, iOS check (unsigned)
+    name: InnovaBook client, iOS check (unsigned)
     instance_type: mac_mini_m2
     max_build_duration: 45
     working_directory: apps/innovacare-client
@@ -89,7 +89,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   ios-business-testflight:
-    name: InnovaCare Business, TestFlight
+    name: InnovaBook Business, TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
     working_directory: apps/innovacare-mobile
@@ -99,7 +99,7 @@ workflows:
       <<: *env
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.innovacaretax.business
+        bundle_identifier: com.innovabook.business
     scripts: *testflight_scripts
     artifacts:
       - build/ios/ipa/*.ipa
@@ -107,7 +107,7 @@ workflows:
     publishing: *testflight_publishing
 
   ios-client-testflight:
-    name: InnovaCare client, TestFlight
+    name: InnovaBook client, TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
     working_directory: apps/innovacare-client
@@ -117,7 +117,7 @@ workflows:
       <<: *env
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.innovacaretax.client
+        bundle_identifier: com.innovabook.app
     scripts: *testflight_scripts
     artifacts:
       - build/ios/ipa/*.ipa

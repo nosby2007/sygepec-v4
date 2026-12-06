@@ -1,12 +1,12 @@
 import "./mobile.css";
 import AppMark from "@/components/mobile/AppMark";
 
-// The InnovaCare mobile app. The Android/iOS shell (mobile/ in this repo) opens /m on
+// The InnovaBook mobile app. The Android/iOS shell (mobile/ in this repo) opens /m on
 // the live site; the same screens also work in a phone browser.
 export const metadata = {
-  title: { default: "InnovaCare", template: "%s | InnovaCare" },
+  title: { default: "InnovaBook", template: "%s | InnovaBook" },
   robots: { index: false },
-  appleWebApp: { capable: true, title: "InnovaCare", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "InnovaBook", statusBarStyle: "default" },
 };
 
 export const viewport = {

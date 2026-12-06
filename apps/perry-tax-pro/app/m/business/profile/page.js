@@ -48,8 +48,8 @@ export default async function Page() {
       <div style={{ padding: "0 var(--m-gutter)" }}>
         <div className="m-invite">
           <h3><Icon name="gift" size={22} /> Know another business owner?</h3>
-          <p>Invite them to InnovaCare. They get booking, payments and bookkeeping in one app, with tax help from our preparers.</p>
-          <ShareButton title="Join me on InnovaCare" text="I run my bookings, payments and books on InnovaCare. Try it:" url={`${h.site}/business/register`} label="Share your invite link" />
+          <p>Invite them to InnovaBook. They get booking, payments and bookkeeping in one app, with tax help from our preparers.</p>
+          <ShareButton title="Join me on InnovaBook" text="I run my bookings, payments and books on InnovaBook. Try it:" url={`${h.site}/business/register`} label="Share your invite link" />
         </div>
 
         <div className="m-card">

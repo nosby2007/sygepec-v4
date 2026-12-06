@@ -13,10 +13,10 @@ const ITEMS = [
   { icon: "store", title: "Business details", text: "Name, address, contact details, description and public link", href: "/portal/business/profile" },
   { icon: "link", title: "Online booking", text: "Publish your page and choose whether bookings confirm automatically", href: "/portal/business/profile" },
   { icon: "receipt", title: "Invoices & bookkeeping", text: "Invoices, income, expenses, receipts and your books", href: "/portal/business/accounting" },
-  { icon: "wallet", title: "Plan & billing", text: "Your InnovaCare plan, statements and payment method", href: "/portal/business/plan" },
+  { icon: "wallet", title: "Plan & billing", text: "Your InnovaBook plan, statements and payment method", href: "/portal/business/plan" },
   { icon: "shield", title: "Security", text: "Two-step sign-in and your password", href: "/portal/security" },
   { icon: "help", title: "Help center", text: "How-tos, tips and contact", href: "/m/business/help" },
-  { icon: "file", title: "Terms & privacy", text: "InnovaCare terms of service and privacy policy", href: "/terms" },
+  { icon: "file", title: "Terms & privacy", text: "Terms of service and privacy policy", href: "/terms" },
   { icon: "help", title: "Support", text: "Ask for help and see our replies", href: "/portal/support" },
   { icon: "x", title: "Delete account", text: "Remove your account and sign-in", href: "/m/account/delete" },
 ];

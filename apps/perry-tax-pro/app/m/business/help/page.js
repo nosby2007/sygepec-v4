@@ -61,7 +61,7 @@ export default async function Page() {
       <div className="m-section"><h2>Still need help?</h2></div>
       <div className="m-btns">
         {site?.phone && <a className="m-btn ghost" href={`tel:${site.phone.replace(/[^\d+]/g, "")}`}><Icon name="phone" size={18} /> Call {site.phone}</a>}
-        {site?.email && <a className="m-btn ghost" href={`mailto:${site.email}?subject=${encodeURIComponent("Help with the InnovaCare app")}`}><Icon name="mail" size={18} /> Email us</a>}
+        {site?.email && <a className="m-btn ghost" href={`mailto:${site.email}?subject=${encodeURIComponent("Help with the InnovaBook app")}`}><Icon name="mail" size={18} /> Email us</a>}
         <Link className="m-btn" href="/contact"><Icon name="chat" size={18} /> Send a message</Link>
       </div>
     </main>

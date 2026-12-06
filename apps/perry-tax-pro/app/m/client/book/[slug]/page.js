@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }) {
       ) : !session ? (
         <div className="m-card">
           <h3>Sign in to book</h3>
-          <p>With an InnovaCare account your bookings are saved in the app, where you can move or cancel them.</p>
+          <p>With an InnovaBook account your bookings are saved in the app, where you can move or cancel them.</p>
           <div className="m-btns m-gap">
             <Link className="m-btn" href={`/m/login?next=${encodeURIComponent(here)}`}>Sign in</Link>
             <Link className="m-btn ghost" href={`/m/register?next=${encodeURIComponent(here)}`}>Create a free account</Link>
