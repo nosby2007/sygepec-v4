@@ -9,8 +9,8 @@ import { HOME_CITY, directoryIndex } from "@/lib/directory-shared";
 
 // Tax leads the home page title and description: it is what most visitors search for.
 // Brand first, so it does not compete with /tax for the same search.
-const HOME_TITLE = "InnovaCare Tax & Software | Tax Preparation in Perry, GA & Online";
-const HOME_DESCRIPTION = "InnovaCare prepares individual, family, self-employed and small business tax returns in Perry, Georgia and online, with federal and Georgia e-file and a secure portal. Also: training, compliance and software for care organizations.";
+const HOME_TITLE = "InnovaCare: Tax Preparation & Business Software, Perry GA";
+const HOME_DESCRIPTION = "Tax preparation in Perry, GA and online, plus InnovaBook, the booking and payments app for local businesses. Federal and Georgia e-file, secure portal.";
 
 export const metadata = {
   title: { absolute: HOME_TITLE },

@@ -9,14 +9,19 @@ const PRIVATE = ["/admin/", "/portal/", "/api/", "/m/", "/login", "/register", "
 const AI_AND_SEARCH = [
   "Googlebot", "Google-Extended", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User",
   "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User",
-  "Applebot", "Applebot-Extended", "DuckDuckBot",
+  "Applebot", "Applebot-Extended", "DuckDuckBot", "Googlebot-Image", "Amazonbot", "meta-externalagent", "CCBot",
 ];
+
+// Link-preview fetchers (shared links on Facebook, WhatsApp, X, LinkedIn, Slack...). They
+// are also covered by "*", but are named so a future rule for "*" never hides previews.
+const PREVIEWS = ["facebookexternalhit", "Facebot", "Twitterbot", "LinkedInBot", "WhatsApp", "Slackbot", "TelegramBot", "Discordbot", "Pinterestbot"];
 
 export default function robots() {
   return {
     rules: [
       { userAgent: "*", allow: "/", disallow: PRIVATE },
       { userAgent: AI_AND_SEARCH, allow: ["/", "/llms.txt"], disallow: PRIVATE },
+      { userAgent: PREVIEWS, allow: "/", disallow: PRIVATE },
     ],
     sitemap: new URL("/sitemap.xml", SITE).toString(),
     host: SITE,

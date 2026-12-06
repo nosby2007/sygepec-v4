@@ -28,7 +28,7 @@ export const TAX_BUSINESS = {
 // Kept under ~60 characters so Google shows it whole.
 export const TAX_TITLE = "Tax Preparation in Perry, GA | InnovaCare Tax";
 export const TAX_DESCRIPTION =
-  "Tax preparation in Perry, Georgia and online: individual and family returns, self-employed and 1099 taxes, small business returns, IRS notices and amended returns. Federal and Georgia e-file, secure portal, returns from $149.";
+  "Tax preparation in Perry, GA and online: individual, family, self-employed, 1099 and small business returns, IRS notices. Georgia e-file. From $149.";
 
 export const TAX_KEYWORDS = [
   "tax preparation Perry GA", "tax preparer near me", "tax services Perry Georgia", "tax preparation Warner Robins",

@@ -1,4 +1,7 @@
 import Image from "next/image";
+import { pageMeta, breadcrumb, ORG_ID } from "@/lib/seo-schema";
+import SchemaGraph from "@/components/SchemaGraph";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
@@ -7,15 +10,13 @@ import { SOFTWARE_SERVICES, findSoftwareService } from "@/lib/software-services"
 export const dynamicParams = false;
 export const generateStaticParams = () => SOFTWARE_SERVICES.map((s) => ({ slug: s.slug }));
 
+// The service's own summary, completed with who builds it and where when it is short.
+const describe = (s) => (s.short.length < 110 ? `${s.short} By InnovaCare Software in Perry, Georgia, for clients across the US.` : s.short);
+
 export async function generateMetadata({ params }) {
   const s = findSoftwareService((await params).slug);
   if (!s) return {};
-  return {
-    title: { absolute: `${s.name} | InnovaCare Software` },
-    description: s.short,
-    alternates: { canonical: `/software/${s.slug}` },
-    openGraph: { images: [s.image] },
-  };
+  return pageMeta({ title: `${s.name} | InnovaCare Software`, absolute: true, description: describe(s), path: `/software/${s.slug}`, image: s.image, imageAlt: s.alt });
 }
 
 export default async function SoftwareServicePage({ params }) {
@@ -25,6 +26,10 @@ export default async function SoftwareServicePage({ params }) {
   const contact = `/contact?about=${encodeURIComponent(s.name)}`;
   return (
     <main>
+      <SchemaGraph nodes={[
+        { "@type": "Service", "@id": `https://innovacaresoftware.com/software/${s.slug}#service`, name: s.name, serviceType: s.name, description: describe(s), url: `https://innovacaresoftware.com/software/${s.slug}`, provider: { "@id": ORG_ID }, areaServed: { "@type": "Country", name: "United States" } },
+        breadcrumb([["Home", "/"], ["Software services", "/software"], [s.name, `/software/${s.slug}`]]),
+      ]} />
       <section className="plat-photo-hero plat-photo-hero-sm">
         <Image src={s.image} alt={s.alt} fill priority sizes="100vw" style={{ objectFit: "cover" }} />
         <div className="container">

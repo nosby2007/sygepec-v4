@@ -258,7 +258,7 @@ export async function publishedBusinesses() {
     filters: [["status", "EQUAL", "PUBLISHED"], ["tenantId", "EQUAL", TAX_TENANT]], limit: 500,
   }).catch(() => []);
   return rows
-    .map(({ id, name, slug, tagline, category, city, state, logoPath, coverPath, publicBooking, createdAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null }))
+    .map(({ id, name, slug, tagline, category, city, state, logoPath, coverPath, publicBooking, createdAt, updatedAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null, updatedAt: updatedAt || null }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

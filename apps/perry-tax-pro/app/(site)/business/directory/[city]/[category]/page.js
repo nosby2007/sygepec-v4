@@ -26,7 +26,7 @@ export async function generateMetadata({ params }) {
   const booking = entries.filter((e) => e.publicBooking).length;
   const description = `${entries.length} ${cat.plural.toLowerCase()} in ${name}${booking ? `, ${booking} with online booking` : ""}. Compare, call or book: ${entries.slice(0, 3).map((e) => e.name).join(", ")}.`;
   const path = `/business/directory/${data.city.slug}/${cat.slug}`;
-  return { title, description: description.slice(0, 300), alternates: { canonical: path }, openGraph: { title, description, url: path, type: "website" } };
+  return { title, description: description.slice(0, 300), alternates: { canonical: path }, openGraph: { title, description, url: path, type: "website", images: [{ url: "/photos/owner.jpg", alt: "A local business owner in Middle Georgia" }] }, twitter: { card: "summary_large_image", title, description, images: ["/photos/owner.jpg"] } };
 }
 
 export default async function CityCategoryPage({ params }) {
