@@ -1,6 +1,6 @@
 import { ownerRoute, readJson } from "@/lib/business-api";
 import {
-  addCustomerNote, customerFromBooking, listCustomerNotes, requestFeedback, saveCampaign, saveCustomer, sendCampaign, sendReminder, updateFeedback,
+  addCustomerNote, customerFromBooking, importCustomers, listCustomerNotes, requestFeedback, saveCampaign, saveCustomer, sendCampaign, sendReminder, updateFeedback,
 } from "@/lib/business-growth";
 import { BusinessError } from "@/lib/business-booking";
 import { getEntitlement } from "@/lib/entitlements";
@@ -11,6 +11,7 @@ const ACTION_FEATURES = { requestFeedback: "FEEDBACK", updateFeedback: "FEEDBACK
 
 const ACTIONS = {
   saveCustomer: (s, b) => saveCustomer(s, b.id || null, b.customer || {}),
+  importCustomers: (s, b) => importCustomers(s, b.customers),
   addNote: (s, b) => addCustomerNote(s, b.customerId, b),
   customerFromBooking: (s, b) => customerFromBooking(s, b.bookingId),
   sendReminder: (s, b) => sendReminder(s, b.bookingId, ["EMAIL", "SMS"].includes(b.channel) ? b.channel : "MANUAL"),

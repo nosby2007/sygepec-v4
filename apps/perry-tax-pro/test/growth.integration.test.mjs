@@ -154,3 +154,22 @@ describe("growth: CRM, reminders, feedback, campaigns", () => {
     await assert.rejects(fb.queryCollection("bizOptOuts", other.idToken, { filters: [["businessId", "EQUAL", biz.uid], ["tenantId", "EQUAL", T]] }));
   });
 });
+
+describe("growth: customer import", () => {
+  test("a file's clients are added in one batch, without consent; people already in the book are skipped", async () => {
+    const r = await growth.importCustomers(biz, [
+      { name: "Imp One", phone: "(555) 010-0001", email: "imp1@example.test", tags: ["braids"] },
+      { name: "Imp Two", phone: "555-010-0002" },
+      { name: "Ann again", email: "ANN@example.test" },
+      { name: "Imp One dup", phone: "5550100001" },
+      { name: "", phone: "" },
+    ]);
+    assert.deepEqual(r, { added: 2, skipped: 2, invalid: 1 });
+    const rows = (await fb.queryCollection("taxBusinessCustomers", biz.idToken, { filters: [["ownerUid", "EQUAL", biz.uid], ["tenantId", "EQUAL", T]], limit: 500 }))
+      .filter((c) => c.source === "import");
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((c) => c.marketingConsent === false && c.stage === "ACTIVE"));
+    assert.deepEqual(rows.find((c) => c.name === "Imp One").tags, ["braids"]);
+    await assert.rejects(growth.importCustomers(biz, []), /no customers/);
+  });
+});

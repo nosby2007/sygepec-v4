@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import { Avatar, Empty } from "@/components/ui";
+import CustomerImport from "@/components/business/CustomerImport";
 import { NOTE_KINDS, STAGES } from "@/lib/growth-shared";
 
 const usd = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents || 0) / 100);
@@ -20,6 +21,8 @@ export default function CustomerCrm({ customers, focus }) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState(focus && customers.some((c) => c.id === focus) ? focus : null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const router = useRouter();
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return needle ? customers.filter((c) => `${c.name} ${c.email} ${c.phone} ${c.tags.join(" ")}`.toLowerCase().includes(needle)) : customers;
@@ -34,12 +37,22 @@ export default function CustomerCrm({ customers, focus }) {
           <div className="input-icon" style={{ minWidth: 240 }}><Icon name="search" size={15} /><input className="input" placeholder="Search name, email, phone or tag" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search customers" /></div>
           <div className="seg">{[["pipeline", "Pipeline"], ["list", "List"]].map(([k, l]) => <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}</div>
         </div>
+        <div className="row">
+        <button type="button" className="btn btn-ghost" onClick={() => setImporting(!importing)}><Icon name="upload" size={16} /> Import from a file</button>
         <button type="button" id="crm-add" className="btn btn-primary" onClick={() => { setCreating(true); setSelected(null); }}><Icon name="plus" size={16} /> Add customer</button>
+        </div>
       </div>
+
+      {importing && (
+        <div className="card stack-sm">
+          <div className="card-title"><h3 style={{ margin: 0 }}>Import clients</h3><button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setImporting(false)}><Icon name="x" size={16} /></button></div>
+          <CustomerImport onDone={() => router.refresh()} />
+        </div>
+      )}
 
       <div className={current || creating ? "grid-main" : ""} style={{ alignItems: "start" }}>
         <div style={{ minWidth: 0 }}>
-          {customers.length === 0 && <div className="card"><Empty icon="users" title="No customers yet">Add customers here, or from a booking with &ldquo;Add to customers&rdquo;.</Empty></div>}
+          {customers.length === 0 && <div className="card"><Empty icon="users" title="No customers yet">Add customers here, import them from Excel, a CSV or your phone contacts, or add them from a booking with &ldquo;Add to customers&rdquo;.</Empty></div>}
           {customers.length > 0 && view === "pipeline" && (
             <div className="pipeline">
               {STAGES.map((s) => {

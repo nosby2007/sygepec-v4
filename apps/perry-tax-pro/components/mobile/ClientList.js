@@ -7,6 +7,7 @@ import Sheet from "@/components/mobile/Sheet";
 import { api, tap } from "@/components/mobile/native";
 import { dollars, initials, shortDay } from "@/components/mobile/format";
 import { NOTE_KINDS, STAGES } from "@/lib/growth-shared";
+import CustomerImport from "@/components/business/CustomerImport";
 
 const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.key, s.label]));
 const letterOf = (name) => (/^[a-z]/i.test(name) ? name[0].toUpperCase() : "#");
@@ -19,6 +20,7 @@ export default function ClientList({ customers }) {
   const [group, setGroup] = useState(null);
   const [open, setOpen] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [importing, setImporting] = useState(false);
 
   const groups = useMemo(() => {
     const out = STAGES.map((s) => ({ key: `stage:${s.key}`, label: s.label, hint: s.hint, rows: customers.filter((c) => c.stage === s.key) }));
@@ -43,7 +45,7 @@ export default function ClientList({ customers }) {
       <div style={{ padding: "0 var(--m-gutter)" }}>
         <div className="m-head">
           {group ? <button type="button" className="m-back" onClick={() => setGroup(null)}><Icon name="back" size={24} /> {groups.find((g) => g.key === group)?.label}</button> : <h1>Clients</h1>}
-          <Link className="m-link" href="/portal/business/customers">More</Link>
+          <span style={{ display: "flex", gap: 16 }}><button type="button" className="m-link" onClick={() => setImporting(true)}>Import</button><Link className="m-link" href="/portal/business/customers">More</Link></span>
         </div>
         {!group && (
           <div className="m-seg" role="group" aria-label="View">
@@ -70,7 +72,7 @@ export default function ClientList({ customers }) {
         </div>
       ) : (
         <>
-          {rows.length === 0 && <div className="m-empty"><Icon name="users" size={32} /><b>{q ? "No match" : "No clients yet"}</b>{q ? "Try another name or number." : "Add your first client, or they appear here when they book."}</div>}
+          {rows.length === 0 && <div className="m-empty"><Icon name="users" size={32} /><b>{q ? "No match" : "No clients yet"}</b>{q ? "Try another name or number." : "Add your first client, import your list, or they appear here when they book."}{!q && customers.length === 0 && <button type="button" className="m-btn small m-gap" onClick={() => setImporting(true)}><Icon name="upload" size={16} /> Import from a file</button>}</div>}
           {sections.map((s) => (
             <section key={s.letter} id={`letter-${s.letter}`}>
               <div className="m-letter">{s.letter}</div>
@@ -95,6 +97,7 @@ export default function ClientList({ customers }) {
 
       <button type="button" className="m-fab wide" onClick={() => { tap(); setEditing({}); }}><Icon name="plus" size={22} stroke={2} /> Add Client</button>
       {open && <ClientSheet client={open} onClose={() => setOpen(null)} onEdit={() => { setEditing(open); setOpen(null); }} />}
+      {importing && <Sheet title="Import clients" onClose={() => setImporting(false)}><CustomerImport variant="mobile" onDone={() => router.refresh()} /></Sheet>}
       {editing && <ClientForm client={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
     </main>
   );
