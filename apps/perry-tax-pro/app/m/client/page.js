@@ -13,7 +13,7 @@ import { initials } from "@/components/mobile/format";
 export const metadata = { title: "Explore" };
 export const dynamic = "force-dynamic";
 
-// Explore: local businesses that take bookings through InnovaCare, searchable by name,
+// Explore: local businesses that take bookings through InnovaBook, searchable by name,
 // service or city. Open to everyone so new clients can look around before signing up.
 export default async function Page({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }) {
     <main className="m-main">
       <div className="m-head">
         <div>
-          <p className="m-hello">{session ? `Hi ${session.name.split(" ")[0]}` : "Welcome to InnovaCare"}</p>
+          <p className="m-hello">{session ? `Hi ${session.name.split(" ")[0]}` : "Welcome to InnovaBook"}</p>
           <h1>Book local</h1>
         </div>
         {!session && <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
@@ -90,8 +90,8 @@ export default async function Page({ searchParams }) {
 
       <div className="m-invite">
         <h3>Run a small business?</h3>
-        <p>Take bookings and card payments, keep your books and get tax help, all in the InnovaCare Business app.</p>
-        <Link className="m-btn" href="/business">Get InnovaCare Business</Link>
+        <p>Take bookings and card payments, keep your books and get tax help, all in the InnovaBook Business app.</p>
+        <Link className="m-btn" href="/business">Get InnovaBook Business</Link>
       </div>
     </main>
   );

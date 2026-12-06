@@ -4,7 +4,7 @@ android {
     namespace = "com.innovacaretax.client"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.innovacaretax.client"
+        applicationId "com.innovabook.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3

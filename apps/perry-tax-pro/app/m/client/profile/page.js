@@ -25,7 +25,7 @@ export default async function Page() {
         </div>
       ) : (
         <div className="m-card">
-          <h3>Sign in to InnovaCare</h3>
+          <h3>Sign in to InnovaBook</h3>
           <p>Keep your bookings in one place and follow your tax return.</p>
           <div className="m-btns m-gap">
             <Link className="m-btn" href="/m/login?next=/m/client/profile">Sign in</Link>
@@ -38,9 +38,9 @@ export default async function Page() {
         <div className="m-list m-gap-b">
           {row("/m/client/bookings", "calendar", "My bookings", "Upcoming and past")}
           {row("/m/client/taxes", "receipt", "My taxes", "Return status and documents")}
-          {/* In the client app the business tabs live in the other app (InnovaCare Business). */}
+          {/* In the client app the business tabs live in the other app (InnovaBook Business). */}
           {session.accountType === "BUSINESS" && (native === "client"
-            ? row("innovacarebusiness://open", "store", "My business", "Open the InnovaCare Business app", true)
+            ? row("innovacarebusiness://open", "store", "My business", "Open the InnovaBook Business app", true)
             : row("/m/business/appointments", "store", "My business", "Open your business tabs"))}
           {row(session.accountType === "BUSINESS" ? "/portal/business" : "/portal/security", "lock", "Security", "Password and two-step sign-in", true)}
           {row("/portal/support", "help", "Support", "Ask for help and see our replies")}
@@ -58,7 +58,7 @@ export default async function Page() {
       {session?.accountType !== "BUSINESS" && (
         <div className="m-invite">
           <h3>Own a business?</h3>
-          <p>Get bookings, take card payments and keep your books with InnovaCare Business.</p>
+          <p>Get bookings, take card payments and keep your books with InnovaBook Business.</p>
           <Link className="m-btn" href="/business">Learn more</Link>
         </div>
       )}

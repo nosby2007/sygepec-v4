@@ -2,7 +2,7 @@
   "name": "innovacare-client",
   "version": "1.0.0",
   "private": true,
-  "description": "InnovaCare client app: the Android/iOS shell around the /m/client screens of the Perry Tax Pro site (explore and book local businesses, my bookings, taxes).",
+  "description": "InnovaBook client app: the Android/iOS shell around the /m/client screens of the Perry Tax Pro site (explore and book local businesses, my bookings, taxes).",
   "scripts": {
     "sync": "cap sync",
     "android": "cap open android",

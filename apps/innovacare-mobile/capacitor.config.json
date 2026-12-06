@@ -1,6 +1,6 @@
 {
-  "appId": "com.innovacaretax.business",
-  "appName": "InnovaCare Business",
+  "appId": "com.innovabook.business",
+  "appName": "InnovaBook Business",
   "webDir": "www",
   "server": {
     "url": "https://innovacaresoftware.com/m",

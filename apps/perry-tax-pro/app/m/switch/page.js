@@ -8,7 +8,7 @@ import { appMode, getFirebaseSession, hasBusinessAccess } from "@/lib/auth";
 export const metadata = { title: "Use the other app" };
 export const dynamic = "force-dynamic";
 
-// The two apps are separate: InnovaCare Business for owners, InnovaCare for clients. An
+// The two apps are separate: InnovaBook Business for owners, InnovaBook for clients. An
 // account opened in the app that isn't its own lands here, with the way to the right app
 // and a sign-out to use another account. Anyone already in the right place moves on.
 export default async function Page() {
@@ -26,14 +26,14 @@ export default async function Page() {
   return (
     <main className="m-main m-auth">
       <div className="m-auth-mark"><Icon name={toClient ? "sparkle" : "store"} size={28} /></div>
-      <h1>{toClient ? "This app is for business owners" : "Your business is in InnovaCare Business"}</h1>
+      <h1>{toClient ? "This app is for business owners" : "Your business is in InnovaBook Business"}</h1>
       <p className="m-sub">
         {toClient
-          ? <>You&apos;re signed in as <b>{s.email}</b>, a client account. To book local services and follow your tax return, use the <b>InnovaCare</b> app.</>
-          : <>Appointments, clients, checkout and marketing for your business are in the <b>InnovaCare Business</b> app. Here you can still book and follow your own bookings.</>}
+          ? <>You&apos;re signed in as <b>{s.email}</b>, a client account. To book local services and follow your tax return, use the <b>InnovaBook</b> app.</>
+          : <>Appointments, clients, checkout and marketing for your business are in the <b>InnovaBook Business</b> app. Here you can still book and follow your own bookings.</>}
       </p>
       <a className="m-btn teal m-gap" href={`${APP_SCHEMES[toClient ? "client" : "business"]}://open`}>
-        Open {toClient ? "InnovaCare" : "InnovaCare Business"}
+        Open {toClient ? "InnovaBook" : "InnovaBook Business"}
       </a>
       {!toClient && <Link className="m-btn ghost m-gap" href="/m/client">Back to Explore</Link>}
       {toClient && (
