@@ -17,6 +17,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
   const [f, setF] = useState({ phone: "", notes: "", smsConsent: false });
   const [startedAt] = useState(() => Date.now());
   const [state, setState] = useState({});
+  const [deposit, setDeposit] = useState(0);
   const service = services.find((s) => s.id === serviceId);
   const team = staff.filter((p) => !p.serviceIds.length || p.serviceIds.includes(serviceId));
 
@@ -25,12 +26,31 @@ export default function ClientBooking({ slug, business, services, staff, presele
     setState({ busy: true });
     try {
       const done = await api("/api/client/bookings", { body: { slug, serviceId, staffId: staffId || null, start: slot.start, ...f, startedAt } });
+      // A deposit: the time is held while the client pays on the secure payment page.
+      if (done.depositUrl) {
+        setState({ paying: done });
+        return void window.location.assign(done.depositUrl);
+      }
       setState({ done });
     } catch (e) {
       setState({ error: e.message });
       if (/just|taken|no longer/i.test(e.message)) setSlot(null);
     }
   };
+
+  if (state.paying) {
+    return (
+      <div className="m-empty" style={{ paddingTop: 60 }}>
+        <div className="m-orb teal" style={{ margin: "0 auto" }}><Icon name="card" size={32} /></div>
+        <b style={{ fontSize: 24 }}>Pay your deposit</b>
+        <p>Your time is held for 30 minutes while you pay the {dollars(state.paying.depositCents)} deposit. Then come back to the app.</p>
+        <div className="m-btns m-gap">
+          <a className="m-btn teal" href={state.paying.depositUrl}>Open the payment page</a>
+          <Link className="m-btn ghost" href="/m/client/bookings">See my bookings</Link>
+        </div>
+      </div>
+    );
+  }
 
   if (state.done) {
     const d = state.done;
@@ -71,7 +91,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
       )}
 
       <div className="m-section"><h2>Day and time</h2></div>
-      <SlotChooser slug={slug} serviceId={serviceId} staffId={staffId} value={slot} onChange={setSlot} />
+      <SlotChooser slug={slug} serviceId={serviceId} staffId={staffId} value={slot} onChange={setSlot} onDeposit={setDeposit} />
 
       <div className="m-section"><h2>Your details</h2></div>
       <div className="m-card">
@@ -84,10 +104,11 @@ export default function ClientBooking({ slug, business, services, staff, presele
 
       <div className="m-card">
         <div className="m-line" style={{ paddingTop: 0 }}><span>{service?.name}</span><b>{dollars(service?.priceCents)}</b></div>
+        {deposit > 0 && <div className="m-line"><span>Deposit to book</span><b>{dollars(deposit)}</b></div>}
         <div className="m-line" style={{ borderBottom: 0 }}><span>When</span><b>{slot ? `${formatInZone(slot.start, slot.zone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Pick a time"}</b></div>
         {state.error && <div className="m-alert">{state.error}</div>}
-        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : business.autoConfirm ? "Book now" : "Request booking"}</button>
-        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. Pay at the business.</p>
+        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : deposit > 0 ? `Book and pay ${dollars(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {deposit > 0 ? `You pay the ${dollars(deposit)} deposit now by card, Apple Pay, Google Pay or Cash App Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
       </div>
     </>
   );

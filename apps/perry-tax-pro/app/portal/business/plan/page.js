@@ -10,7 +10,7 @@ import PayCard from "@/components/PayCard";
 import PlanPicker from "./PlanPicker";
 import { getEntitlement } from "@/lib/entitlements";
 import { FEATURES, PLAN_HIGHLIGHTS, planName } from "@/lib/plans";
-import { PayoutCard, ReserveCard } from "./PayoutPanels";
+import { DepositCard, PayoutCard, ReserveCard } from "./PayoutPanels";
 import { getPayout, reserveSummary, syncConnect } from "@/lib/connect";
 
 export const metadata = { title: "Plan & payments" };
@@ -38,7 +38,7 @@ export default async function Page({ searchParams }) {
 
   return (
     <>
-      <PageHead kicker="Business workspace" icon="receipt" title="Plan & payments" desc="Get paid online, keep money aside for taxes, and manage your workspace plan." />
+      <PageHead kicker="Business workspace" icon="receipt" title="Plan & payments" desc="Get paid online, take booking deposits, keep money aside for taxes, and manage your plan." />
       {locked && <div className="alert alert-info" style={{ marginBottom: 16 }}><Icon name="lock" size={16} /><span><b>{locked.label}</b> {params.upgrade === "WORKSPACE" ? "needs an active plan. Your data is safe: you can still view and export your books under Accounting." : `is part of the ${planName(locked.plan)} plan. Choose it below to unlock it right away.`}</span></div>}
       {ent.trial && <div className="alert alert-success" style={{ marginBottom: 16 }}><Icon name="sparkle" size={16} /><span>You are on a free trial with every Premium feature until <b>{trialEnds}</b>. Choose a plan any time; you will not lose anything you set up.</span></div>}
       {!ent.active && !locked && <div className="alert alert-error" style={{ marginBottom: 16 }}><Icon name="alert" size={16} /><span>Your free trial ended on {trialEnds}. Choose a plan to keep using your workspace. Your books stay available to view and export.</span></div>}
@@ -52,6 +52,7 @@ export default async function Page({ searchParams }) {
             <PayoutCard payout={payout ? { stripeAccountId: payout.stripeAccountId, chargesEnabled: payout.chargesEnabled, payoutsEnabled: payout.payoutsEnabled, detailsSubmitted: payout.detailsSubmitted, requirementsDue: payout.requirementsDue || 0 } : null} />
             {reserve && <ReserveCard reserve={{ ...reserve, serviceRates: payout?.serviceRates || {} }} />}
           </div>
+          <div style={{ marginBottom: 16 }}><DepositCard percent={payout?.depositPercent || 0} ready={Boolean(payout?.chargesEnabled)} /></div>
           {fees.filter((f) => f.due).map((f) => <div key={f.refId} style={{ marginBottom: 16 }}><PayCard charge={f} notice={notice} /></div>)}
           <PlanPicker
             plans={Object.entries(BUSINESS_PLANS).map(([key, p]) => ({ key, name: p.name, price: money(p.cents), highlights: PLAN_HIGHLIGHTS[key], suggested: locked?.plan === key }))}

@@ -45,6 +45,8 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
       body: JSON.stringify({ ...f, serviceId, staffId: staffId || null, start: slot.start, startedAt }),
     });
     const body = await res.json().catch(() => ({}));
+    // A deposit: the time is held while the guest pays; the booking link comes by email.
+    if (res.ok && body.depositUrl) return void window.location.assign(body.depositUrl);
     if (res.ok) return setState({ done: body });
     setState({ error: body.error || "The booking could not be saved." });
     if (res.status === 409) { setSlot(null); setReload((n) => n + 1); }
@@ -124,7 +126,8 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
             <div><span>When</span><b>{slot ? `${formatInZone(slot.start, availability.timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${availability.zoneLabel}` : "Pick a time"}</b></div>
           </div>
           {state.error && <div className="alert alert-error mt-sm"><Icon name="alert" size={16} />{state.error}</div>}
-          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : business.autoConfirm ? "Book now" : "Request booking"}</button>
+          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : availability?.depositCents ? `Book and pay ${money(availability.depositCents)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+            {availability?.depositCents > 0 && <p className="small muted" style={{ marginTop: 8 }}>{business.name} asks a {money(availability.depositCents)} deposit to hold your time. You pay it next, on a secure page (card, Apple Pay, Google Pay or Cash App Pay). It counts toward the price.</p>}
           <div className="secure-note" style={{ justifyContent: "center" }}><Icon name="shield" size={14} /> Payment, if any, is handled by the business</div>
         </div>
       </aside>

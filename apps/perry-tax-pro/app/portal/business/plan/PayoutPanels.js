@@ -31,15 +31,22 @@ export function PayoutCard({ payout }) {
       </div>
       <p className="small" style={{ margin: 0 }}>
         {ready
-          ? "Customers can pay your invoices by card. Stripe deposits the money in your bank account, usually within 2 business days."
-          : "Connect your bank through Stripe so customers can pay your invoices online. Stripe checks your identity and business details; the money goes straight to your bank, never through us."}
+          ? "Clients can pay deposits and invoices by card, Apple Pay, Google Pay or Cash App Pay. The money lands in your bank account, usually within 2 business days."
+          : "Add your bank once and clients can pay you by card, Apple Pay, Google Pay or Cash App Pay. It takes about 5 minutes on our payment partner Stripe's secure page:"}
       </p>
+      {!ready && (
+        <ol className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
+          <li><b>You</b>: name, date of birth, home address and the last 4 digits of your SSN (to confirm it is you).</li>
+          <li><b>Your business</b>: no LLC? Choose <i>Individual / sole proprietor</i>. Your InnovaBook page works as the website.</li>
+          <li><b>Where to send your money</b>: your bank account, or a debit card.</li>
+        </ol>
+      )}
       {payout?.requirementsDue > 0 && <div className="alert alert-info"><Icon name="info" size={16} />Stripe needs {payout.requirementsDue} more detail{payout.requirementsDue === 1 ? "" : "s"} before it can pay you out.</div>}
       <div className="row">
-        {(!ready || payout?.requirementsDue > 0) && <button type="button" id="connect-bank" className="btn btn-primary" disabled={!!state.busy} onClick={() => go("connect")}><Icon name="bank" size={15} /> {payout?.stripeAccountId ? "Continue setup" : "Connect my bank"}</button>}
+        {(!ready || payout?.requirementsDue > 0) && <button type="button" id="connect-bank" className="btn btn-primary" disabled={!!state.busy} onClick={() => go("connect")}><Icon name="bank" size={15} /> {payout?.stripeAccountId ? "Continue setup" : "Add my bank"}</button>}
         {payout?.detailsSubmitted && <button type="button" className="btn btn-ghost" disabled={!!state.busy} onClick={() => go("payouts")}>Payouts and bank account</button>}
       </div>
-      <span className="hint">Stripe&apos;s standard card fee applies to each payment. InnovaCare adds no fee.</span>
+      <span className="hint">The money goes straight to your bank, never through us. Stripe&apos;s standard card fee applies to each payment; InnovaBook adds no fee.</span>
       {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}
     </div>
   );
@@ -84,6 +91,38 @@ export function ReserveCard({ reserve }) {
         <button type="button" className="btn btn-ghost btn-sm" disabled={state.busy} onClick={save}>Save</button>
       </div>
       <span className="hint">Each service can have its own rate (set it when you add the service). Income you record by hand uses the default.</span>
+      {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}
+      {state.ok && <div className="alert alert-success"><Icon name="check" size={16} />{state.ok}</div>}
+    </div>
+  );
+}
+
+// Part of the price clients pay when they book online, so no-shows cost less.
+export function DepositCard({ percent: saved, ready }) {
+  const router = useRouter();
+  const [percent, setPercent] = useState(String(saved || 0));
+  const [state, setState] = useState({});
+  const save = async (value) => {
+    setState({ busy: true });
+    try {
+      const { depositPercent } = await post({ action: "deposit", percent: value });
+      setPercent(String(depositPercent));
+      setState({ ok: depositPercent ? `Clients now pay ${depositPercent}% when they book online.` : "No deposit: clients pay at your business." });
+      router.refresh();
+    } catch (error) {
+      setState({ error: error.message });
+    }
+  };
+  return (
+    <div className="card stack-sm" id="deposit-card">
+      <div className="card-title"><div className="kicker"><Icon name="card" size={14} /> Booking deposit</div><span className={`badge ${Number(percent) ? "s-ACCEPTED" : "s-REQUESTED"}`}>{Number(percent) ? `${percent}% to book` : "Off"}</span></div>
+      <p className="small" style={{ margin: 0 }}>Ask clients to pay part of the price when they book online. The time is held while they pay, it counts toward the price, and fewer people miss their appointment.</p>
+      {!ready && <div className="alert alert-info"><Icon name="info" size={16} />Add your bank first (above) to turn on deposits.</div>}
+      <div className="row">
+        {[0, 20, 30, 50, 100].map((p) => (
+          <button key={p} type="button" className={`btn btn-sm ${Number(percent) === p ? "btn-primary" : "btn-ghost"}`} disabled={state.busy || (!ready && p > 0)} onClick={() => save(p)}>{p === 0 ? "No deposit" : p === 100 ? "Full price" : `${p}%`}</button>
+        ))}
+      </div>
       {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}
       {state.ok && <div className="alert alert-success"><Icon name="check" size={16} />{state.ok}</div>}
     </div>

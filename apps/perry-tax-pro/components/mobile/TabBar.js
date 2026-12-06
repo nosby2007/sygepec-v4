@@ -26,7 +26,7 @@ export default function TabBar({ app = "business" }) {
     <div className={`m-tabbar${tabs.length === 4 ? " four" : ""}`}>
       <nav aria-label="Main">
         {tabs.map((t) => {
-          const active = path === t.href || (t.also ? t.also.test(path) : path.startsWith(`${t.href}/`)) || (t.icon === "store" && /^\/m\/business\/(settings|help|levels|portfolio|reviews)/.test(path));
+          const active = path === t.href || (t.also ? t.also.test(path) : path.startsWith(`${t.href}/`)) || (t.icon === "store" && /^\/m\/business\/(settings|help|levels|portfolio|reviews|taxes)/.test(path));
           return (
             <Link key={t.href} href={t.href} className="m-tab" aria-current={active ? "page" : undefined} prefetch={false}>
               <Icon name={t.icon} size={26} stroke={1.6} />

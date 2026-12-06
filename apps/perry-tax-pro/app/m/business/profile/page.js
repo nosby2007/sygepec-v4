@@ -34,12 +34,17 @@ export default async function Page() {
         <div className="m-list m-gap" style={{ textAlign: "left", border: 0 }}>
           <Link className="m-row" href="/portal/business/plan">
             <div className="m-row-icon"><Icon name="wallet" size={26} /></div>
-            <div className="m-row-text"><b>Business wallet</b><span>{h.payout?.chargesEnabled ? "Card payments are on. See payouts and tax set-aside." : "Connect your payment account to take cards and get paid out."}</span></div>
+            <div className="m-row-text"><b>Plan &amp; getting paid</b><span>{h.payout?.chargesEnabled ? "Card payments are on. Change your plan, see payouts." : "Change your plan, and add your bank to take cards and get paid."}</span></div>
+            <Icon name="chevron" size={20} className="m-chev" />
+          </Link>
+          <Link className="m-row" href="/m/business/taxes">
+            <div className="m-row-icon"><Icon name="book" size={26} /></div>
+            <div className="m-row-text"><b>Taxes &amp; books</b><span>Your year so far, money to keep aside, and your business tax return.</span></div>
             <Icon name="chevron" size={20} className="m-chev" />
           </Link>
           <Link className="m-row" href="/portal/business">
             <div className="m-row-icon"><Icon name="bars" size={26} /></div>
-            <div className="m-row-text"><b>Stats &amp; reports</b><span>Income, expenses, bookings and your books for tax time.</span></div>
+            <div className="m-row-text"><b>Stats &amp; reports</b><span>Income, expenses and bookings, month by month.</span></div>
             <Icon name="chevron" size={20} className="m-chev" />
           </Link>
         </div>
