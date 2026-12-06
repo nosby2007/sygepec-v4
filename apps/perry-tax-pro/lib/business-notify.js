@@ -1,4 +1,7 @@
 import "server-only";
+import { getDocument } from "@/lib/firebase";
+import { sendPush } from "@/lib/push";
+import { serviceToken } from "@/lib/service-identity";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 import { sendConsentedSms } from "@/lib/sms-consent";
 import { customerMessage, ownerAlert } from "@/lib/business-notify-shared";
@@ -37,9 +40,20 @@ async function both(profile, { email, phone, message, audience = "customer" }) {
 }
 
 // The customer hears about their booking. booking is the stored record.
+// The SMS text without its trailing link: the notification opens the app instead.
+const pushText = (sms) => String(sms || "").replace(/\s*https?:\/\/\S+\s*$/, "");
+
+async function pushToClient(bookingId, note) {
+  const token = await serviceToken().catch(() => null);
+  const row = token ? await getDocument(`clientBookings/${bookingId}`, token).catch(() => null) : null;
+  if (row?.ownerUid) await sendPush(row.ownerUid, "client", note);
+}
+
 export async function notifyCustomer(kind, booking, profile, { manageUrl } = {}) {
   try {
     const message = customerMessage(kind, booking, profile, { manageUrl, site: SITE });
+    // A client who booked from the InnovaBook app also gets it on their phone.
+    if (booking.id) await pushToClient(booking.id, { title: message.subject, body: message.sms || message.subject, link: "/m/client/bookings" });
     return await both(profile, { email: booking.customerEmail, phone: booking.customerPhone, message });
   } catch (error) {
     console.warn(JSON.stringify({ event: "business.notify.customer.failed", kind, error: String(error?.message || error).slice(0, 200) }));
@@ -52,6 +66,7 @@ export async function notifyCustomer(kind, booking, profile, { manageUrl } = {})
 export async function notifyOwner(event, booking, profile) {
   try {
     const message = ownerAlert(event, booking, profile, { site: SITE });
+    await sendPush(profile?.businessId || booking.businessId, "business", { title: message.subject, body: pushText(message.sms), link: "/m/business/appointments" });
     return await both(profile, { email: profile?.email, phone: profile?.phone, message, audience: "owner" });
   } catch (error) {
     console.warn(JSON.stringify({ event: "business.notify.owner.failed", kind: event, error: String(error?.message || error).slice(0, 200) }));

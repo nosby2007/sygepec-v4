@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import SignOut from "@/components/mobile/SignOut";
+import { LockToggle } from "@/components/mobile/NativeFeatures";
 
 export default function SettingsList({ items }) {
   const [q, setQ] = useState("");
@@ -20,6 +21,7 @@ export default function SettingsList({ items }) {
         ))}
         {rows.length === 0 && <div className="m-empty">No setting matches “{q}”.</div>}
       </div>
+      <LockToggle />
       <SignOut to="/m/login?next=/m/business/appointments" />
     </>
   );
