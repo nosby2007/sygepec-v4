@@ -22,6 +22,25 @@ export function appFromUserAgent(ua = "") {
   return null;
 }
 
+// Each app takes only its own accounts, so business and personal data never mix on one
+// device app: the business app takes business owners (and staff, who go on to /admin),
+// the client app takes client accounts. Returns the app the account belongs in instead
+// ("client", "business", or "staff" for preparers and support), or null when it fits.
+export function appAccountMismatch(app, account) {
+  if (!APP_MODES.includes(app) || !account?.role) return null;
+  const client = account.role === "CLIENT";
+  const owner = client && account.accountType === "BUSINESS";
+  if (app === "business") return client && !owner ? "client" : null;
+  if (owner) return "business";
+  return client ? null : "staff";
+}
+
+export const WRONG_APP = {
+  client: "This is a client account. Client accounts use the InnovaBook app: download it to sign in.",
+  business: "This is a business account. Business accounts use the InnovaBook Business app.",
+  staff: "Staff accounts sign in on the InnovaCare website, not in the app.",
+};
+
 export const appHome =(mode) => (mode === "business" ? "/m/business/appointments" : "/m/client");
 export const appSignIn = (mode) => `/m/login?next=${encodeURIComponent(appHome(mode))}`;
 

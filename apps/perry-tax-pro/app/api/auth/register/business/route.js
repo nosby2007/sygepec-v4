@@ -1,4 +1,5 @@
 import { audit } from "@/lib/audit";
+import { WRONG_APP, appFromUserAgent } from "@/lib/app-mode";
 import { createSession } from "@/lib/auth";
 import { breachCount } from "@/lib/breached-password";
 import { BusinessError, saveProfile } from "@/lib/business-booking";
@@ -17,6 +18,8 @@ const fail = (error, status = 400, extra = {}) => Response.json({ error, ...extr
 export async function POST(req) {
   const blocked = mutationGuard(req);
   if (blocked) return blocked;
+  // Business accounts are never created from the client app.
+  if (appFromUserAgent(req.headers.get("user-agent")) === "client") return fail(WRONG_APP.business, 403, { wrongApp: "business" });
   try {
     await limitAttempts(clientIp(req), "register-business-ip", { limit: 8, seconds: 3600 });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { createSession } from "@/lib/auth";
+import { WRONG_APP, appAccountMismatch, appFromUserAgent } from "@/lib/app-mode";
 import { indexCustomer } from "@/lib/support-customers";
 import { createDocuments, deleteFirebaseAccount, signUpWithPassword, TAX_TENANT } from "@/lib/firebase";
 import { cleanEmail, cleanText, mutationGuard, privateHeaders } from "@/lib/security";
@@ -15,6 +16,9 @@ export async function POST(req) {
   const email = cleanEmail(body.email);
   const phone = cleanText(body.phone, 30);
   const accountType = body.accountType === "BUSINESS" ? "BUSINESS" : "TAX";
+  // The business app creates business accounts only, the client app client accounts only.
+  const wrongApp = appAccountMismatch(appFromUserAgent(req.headers.get("user-agent")), { role: "CLIENT", accountType });
+  if (wrongApp) return Response.json({ error: WRONG_APP[wrongApp], wrongApp }, { status: 403, headers: privateHeaders });
   if (!name || !email || typeof body.password !== "string" || body.password.length < 12)
     return Response.json({ error: "Name, valid email and a password of 12+ characters are required." }, { status: 400, headers: privateHeaders });
   try {

@@ -2,46 +2,44 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Icon from "@/components/Icon";
 import SignOut from "@/components/mobile/SignOut";
-import { APP_SCHEMES } from "@/lib/app-mode";
-import { appMode, getFirebaseSession, hasBusinessAccess } from "@/lib/auth";
+import { APP_SCHEMES, WRONG_APP, appAccountMismatch, appHome } from "@/lib/app-mode";
+import { appMode, getFirebaseSession } from "@/lib/auth";
 
 export const metadata = { title: "Use the other app" };
 export const dynamic = "force-dynamic";
 
-// The two apps are separate: InnovaBook Business for owners, InnovaBook for clients. An
-// account opened in the app that isn't its own lands here, with the way to the right app
-// and a sign-out to use another account. Anyone already in the right place moves on.
-export default async function Page() {
-  const [s, app] = await Promise.all([getFirebaseSession(), appMode()]);
-  const owner = s && hasBusinessAccess(s);
-  if (app === "business") {
-    if (!s) redirect("/m/login?next=/m/business/appointments");
-    if (owner) redirect("/m/business/appointments");
-    if (s.role === "PREPARER") redirect("/admin");
-  } else if (!owner) {
-    redirect("/m/client");
-  }
+const COPY = {
+  client: { icon: "sparkle", title: "Use the InnovaBook app", open: "InnovaBook", scheme: APP_SCHEMES.client },
+  business: { icon: "store", title: "Use the InnovaBook Business app", open: "InnovaBook Business", scheme: APP_SCHEMES.business },
+  staff: { icon: "lock", title: "Sign in on the website", open: null, scheme: null },
+};
 
-  const toClient = app === "business";
+// The two apps are separate: InnovaBook Business for owners, InnovaBook for clients, so
+// business and personal data never mix in one app. An account opened in the other app
+// lands here: proxy.js has already ended its session (?for= names the right app). Older
+// installs, recognised by the session marker only, still carry the session and get a
+// sign-out button.
+export default async function Page({ searchParams }) {
+  const [s, app, params] = await Promise.all([getFirebaseSession(), appMode(), searchParams]);
+  const wrong = s ? appAccountMismatch(app, s) : COPY[params?.for] ? params.for : null;
+  if (!wrong) redirect(s || !app ? appHome(app) : `/m/login?next=${encodeURIComponent(appHome(app))}`);
+  const c = COPY[wrong];
+  const signIn = `/m/login?next=${encodeURIComponent(appHome(app))}`;
+
   return (
     <main className="m-main m-auth">
-      <div className="m-auth-mark"><Icon name={toClient ? "sparkle" : "store"} size={28} /></div>
-      <h1>{toClient ? "This app is for business owners" : "Your business is in InnovaBook Business"}</h1>
-      <p className="m-sub">
-        {toClient
-          ? <>You&apos;re signed in as <b>{s.email}</b>, a client account. To book local services and follow your tax return, use the <b>InnovaBook</b> app.</>
-          : <>Appointments, clients, checkout and marketing for your business are in the <b>InnovaBook Business</b> app. Here you can still book and follow your own bookings.</>}
-      </p>
-      <a className="m-btn teal m-gap" href={`${APP_SCHEMES[toClient ? "client" : "business"]}://open`}>
-        Open {toClient ? "InnovaBook" : "InnovaBook Business"}
-      </a>
-      {!toClient && <Link className="m-btn ghost m-gap" href="/m/client">Back to Explore</Link>}
-      {toClient && (
+      <div className="m-auth-mark"><Icon name={c.icon} size={28} /></div>
+      <h1>{c.title}</h1>
+      <p className="m-sub">{WRONG_APP[wrong]}</p>
+      {c.scheme && (
         <>
-          <p className="m-sub m-gap">Have a business account? Sign out, then sign in with it or create one.</p>
-          <SignOut to="/m/login?next=/m/business/appointments" />
+          <a className="m-btn teal m-gap" href={`${c.scheme}://open`}>Open {c.open}</a>
+          <p className="m-sub m-gap">Don&apos;t have it yet? Download <b>{c.open}</b> from Google Play or the App Store.</p>
         </>
       )}
+      {s
+        ? <SignOut to={signIn} />
+        : <Link className="m-btn ghost m-gap" href={signIn}>Sign in with another account</Link>}
     </main>
   );
 }

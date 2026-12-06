@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appFromUserAgent, appSignIn } from "@/lib/app-mode";
+import { WRONG_APP, appAccountMismatch, appFromUserAgent, appSignIn } from "@/lib/app-mode";
 import { COOKIE, appMarker, cookieOptions, idleExpired, mfaPending, openSession, sealSession } from "@/lib/session-token";
 import { allows, featureForPath, upgradeMessage } from "@/lib/plans";
 import { getEntitlement } from "@/lib/entitlements";
@@ -83,6 +83,19 @@ export async function proxy(request) {
         ? `/m/login?next=${encodeURIComponent(request.nextUrl.pathname)}`
         : session.app ? appSignIn(session.app)
         : `/signed-out?reason=idle&next=${encodeURIComponent(request.nextUrl.pathname)}`));
+    const marker = appMarker(session);
+    if (marker) response.cookies.set(COOKIE, await sealSession(marker), cookieOptions());
+    else response.cookies.delete(COOKIE);
+    return response;
+  }
+
+  // A session opened in the wrong app (before sign-in checked it, or by any other way) is
+  // ended here, on every page and API call, and the app says which app to use instead.
+  const wrongApp = appAccountMismatch(appFromUserAgent(request.headers.get("user-agent")), session);
+  if (wrongApp) {
+    const response = isApi
+      ? NextResponse.json({ error: WRONG_APP[wrongApp], wrongApp, signedOut: true }, { status: 403 })
+      : NextResponse.redirect(publicUrl(request, `/m/switch?for=${wrongApp}`));
     const marker = appMarker(session);
     if (marker) response.cookies.set(COOKIE, await sealSession(marker), cookieOptions());
     else response.cookies.delete(COOKIE);
