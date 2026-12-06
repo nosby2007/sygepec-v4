@@ -1,4 +1,5 @@
 import { Outfit, Inter } from "next/font/google";
+import NativeFeatures from "@/components/mobile/NativeFeatures";
 import "./globals.css";
 import { TAX_BUSINESS, TAX_KEYWORDS } from "@/lib/tax-seo";
 
@@ -82,6 +83,7 @@ export default function RootLayout({ children }) {
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORGANIZATION_JSON_LD }} />
         {children}
+        <NativeFeatures />
       </body>
     </html>
   );

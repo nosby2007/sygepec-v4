@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "171326187440",
+    "project_id": "sygepec-v4",
+    "storage_bucket": "sygepec-v4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:171326187440:android:dc0981e91323f5a5dd5875",
+        "android_client_info": {
+          "package_name": "com.innovabook.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "171326187440-4urtgick9ia49irv2fpgf794b1rmojv6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBRK9uTwhnSLAiqWqfi8QyMEGxLIkPfiE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "171326187440-4urtgick9ia49irv2fpgf794b1rmojv6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:171326187440:android:e9930c33e7b963e1dd5875",
+        "android_client_info": {
+          "package_name": "com.innovabook.business"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "171326187440-4urtgick9ia49irv2fpgf794b1rmojv6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBRK9uTwhnSLAiqWqfi8QyMEGxLIkPfiE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "171326187440-4urtgick9ia49irv2fpgf794b1rmojv6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

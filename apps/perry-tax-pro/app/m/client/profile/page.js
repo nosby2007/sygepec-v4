@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import SignOut from "@/components/mobile/SignOut";
+import { LockToggle } from "@/components/mobile/NativeFeatures";
 import { initials } from "@/components/mobile/format";
 import { getFirebaseSession, nativeApp } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
@@ -62,6 +63,7 @@ export default async function Page() {
           <Link className="m-btn" href="/business">Learn more</Link>
         </div>
       )}
+      {session && <LockToggle />}
       {session && <SignOut to="/m/client" />}
     </main>
   );

@@ -692,7 +692,7 @@ export async function changeOwnerBooking(session, rawId, action, input = {}) {
 async function tellCustomer(session, kind, booking, dto) {
   if (booking.customerEmail || booking.customerPhone) {
     const profile = await getOwnProfile(session).catch(() => null);
-    if (profile) await notifyCustomer(kind, booking, profile);
+    if (profile) await notifyCustomer(kind, { ...booking, id: dto.id }, profile);
   }
   return dto;
 }
