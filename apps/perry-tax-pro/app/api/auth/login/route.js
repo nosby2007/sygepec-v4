@@ -1,4 +1,5 @@
 import { audit } from "@/lib/audit";
+import { WRONG_APP, appAccountMismatch, appFromUserAgent } from "@/lib/app-mode";
 import { accountBlocked, createSession } from "@/lib/auth";
 import { getDocument, signInWithPassword, TAX_TENANT } from "@/lib/firebase";
 import { loginState } from "@/lib/mfa";
@@ -20,6 +21,13 @@ export async function POST(req) {
     if (await accountBlocked(auth.localId)) {
       await audit({ uid: auth.localId, role: profile.role, email }, "LOGIN_FAILED", { details: { reason: "account blocked" } });
       return Response.json({ error: "This account is blocked. Please contact the office." }, { status: 403, headers: privateHeaders });
+    }
+    // Each app takes only its own accounts (lib/app-mode.js). Checked after the password,
+    // so the answer says nothing about an account to someone who doesn't know it.
+    const wrongApp = appAccountMismatch(appFromUserAgent(req.headers.get("user-agent")), profile);
+    if (wrongApp) {
+      await audit({ uid: auth.localId, role: profile.role, email }, "LOGIN_FAILED", { details: { reason: `wrong app (${wrongApp} account)` } });
+      return Response.json({ error: WRONG_APP[wrongApp], wrongApp }, { status: 403, headers: privateHeaders });
     }
     // Fails closed: if the two-step record cannot be read, nobody signs in.
     const mfa = await loginState(auth.localId, profile.role).catch(() => null);

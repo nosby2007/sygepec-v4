@@ -20,6 +20,8 @@ export default function MobileAuth({ mode, next, business = false }) {
     const body = isReg ? { ...f, accountType: business ? "BUSINESS" : "TAX" } : { email: f.email, password: f.password };
     const res = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
+    // An account of the other app: the screen that says which app to download.
+    if (data?.wrongApp) return void (window.location.href = `/m/switch?for=${data.wrongApp}`);
     if (!res?.ok) return setState({ error: data?.error || "No connection. Please try again." });
     // A full load, so the screens read the new session from the start.
     window.location.href = data.mfa && data.mfa !== "ok" ? `/login/verify${q}` : next;
