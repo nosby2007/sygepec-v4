@@ -29,7 +29,7 @@ export default function MobileAuth({ mode, next, business = false }) {
     <main className="m-main m-auth">
       <div className="m-auth-mark"><Icon name={business ? "store" : "sparkle"} size={28} /></div>
       <h1>{isReg ? (business ? "Create your business account" : "Create your account") : "Welcome back"}</h1>
-      <p className="m-sub">{isReg ? (business ? "Bookings, payments, clients and books in one app." : "Book local services and follow your tax return.") : "Sign in to InnovaCare."}</p>
+      <p className="m-sub">{isReg ? (business ? "Bookings, payments, clients and books in one app." : "Book local services and follow your tax return.") : business ? "Sign in to InnovaCare Business with your business account." : "Sign in to InnovaCare."}</p>
       <form onSubmit={submit} className="m-gap">
         {isReg && (
           <>
@@ -54,7 +54,7 @@ export default function MobileAuth({ mode, next, business = false }) {
       <p className="m-auth-alt">
         {isReg
           ? <>Already have an account? <Link href={`/m/login${q}`}>Sign in</Link></>
-          : <>New to InnovaCare? <Link href={`/m/register${q}${business ? "&type=business" : ""}`}>Create an account</Link></>}
+          : <>New to InnovaCare{business ? " Business" : ""}? <Link href={`/m/register${q}${business ? "&type=business" : ""}`}>Create an account</Link></>}
       </p>
       {!business && <Link className="m-btn ghost" href="/m/client">Browse without an account</Link>}
     </main>

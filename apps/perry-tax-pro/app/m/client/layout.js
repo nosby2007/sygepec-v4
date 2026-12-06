@@ -1,9 +1,12 @@
+import { redirect } from "next/navigation";
+import { nativeApp } from "@/lib/auth";
 import TabBar from "@/components/mobile/TabBar";
 
 // The InnovaCare client app: explore and book local businesses, follow your bookings and
 // your tax return. Explore and business pages are open to everyone; the other tabs ask
-// for sign-in.
-export default function ClientAppLayout({ children }) {
+// for sign-in. The business app never shows these tabs (only its own).
+export default async function ClientAppLayout({ children }) {
+  if ((await nativeApp()) === "business") redirect("/m");
   return (
     <>
       {children}
