@@ -7,6 +7,11 @@
     "errorPath": "offline.html",
     "allowNavigation": ["perry-tax-pro-sygepec-v4.web.app"]
   },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b1f3a",
+    "limitsNavigationsToAppBoundDomains": false
+  },
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#0b1f3a"

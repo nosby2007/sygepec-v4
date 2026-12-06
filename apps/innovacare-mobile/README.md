@@ -1,4 +1,4 @@
-# InnovaCare Business app (Android, iOS later)
+# InnovaCare Business app (Android and iOS)
 
 A Capacitor shell around the mobile screens of the Perry Tax Pro site (`/m`). The screens,
 data and sign-in all live on the site, so a website deploy updates the app at once; a new
@@ -54,8 +54,50 @@ set JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Temp\jtmp
    (`/privacy`), data safety form, then upload the `.aab` to internal testing first.
 4. Raise `versionCode` in `android/app/build.gradle` for every upload.
 
-## iOS (later)
+## iOS with Codemagic (cloud Mac, no Mac needed)
 
-Needs a Mac with Xcode and an Apple Developer account: `npm install @capacitor/ios@8.5.3`,
-`npx cap add ios`, `npx cap open ios`. Apple reviews apps that only wrap a website
-strictly; the native share, camera and (next) push notifications help here.
+The iOS project is in `ios/` (Capacitor 8, Swift Package Manager, no CocoaPods). It was
+created on Windows with `npx cap add ios`; Codemagic builds it on its Macs from
+`codemagic.yaml` at the repo root. The same file builds both apps (Business and client).
+
+| Workflow | Needs | Result |
+|---|---|---|
+| `ios-business-check` / `ios-client-check` | nothing from Apple | unsigned compile check + Simulator build (`App-simulator.zip`); runs on each push to `master` touching the app |
+| `ios-business-testflight` / `ios-client-testflight` | Apple Developer account + API key | signed `.ipa` sent to TestFlight; started by hand |
+
+### 1. Connect Codemagic (once)
+
+1. Sign up at codemagic.io with GitHub and add the `sygepec-v4` repository.
+2. Pick **codemagic.yaml** as the configuration. The four workflows appear.
+3. Start `ios-business-check` (then `ios-client-check`). About 10 min; the free plan includes
+   macOS minutes every month.
+
+### 2. When the Apple Developer account exists (99 $/year)
+
+1. developer.apple.com: enroll (organization, needs a D-U-N-S number, or individual).
+2. App Store Connect > Users and Access > Integrations > App Store Connect API: create a key
+   with the **App Manager** role. Download the `.p8` file (only once), note the Issuer ID and
+   Key ID.
+3. Codemagic > Team settings > Integrations > Developer Portal: add the key under the name
+   **InnovaCare App Store Connect** (the name `codemagic.yaml` uses).
+4. App Store Connect > Apps > **+**: create one app per bundle ID,
+   `com.innovacaretax.business` (InnovaCare Business) and `com.innovacaretax.client`
+   (InnovaCare). Codemagic registers the bundle IDs and signing certificates itself.
+5. Start `ios-business-testflight`. The build shows up in TestFlight about 15 min later;
+   add testers there.
+
+### 3. App Store review
+
+- Privacy policy: `https://innovacaresoftware.com/privacy`; support URL:
+  `https://innovacaresoftware.com/contact`.
+- Give reviewers a demo login (a business account with a few bookings).
+- Apple rejects apps that only wrap a website (guideline 4.2). This one uses the native share
+  sheet, haptics, camera/photos, offline screen and status bar; push notifications would help
+  further.
+- Screenshots: 6.9" and 6.5" iPhone (the Simulator build can produce them).
+
+### Icon and splash
+
+`ios/App/App/Assets.xcassets`: 1024 px icon without transparency and 2732 px splash, drawn
+from the same design as the Android icon. Permission texts (camera, photos) are in
+`ios/App/App/Info.plist`.
