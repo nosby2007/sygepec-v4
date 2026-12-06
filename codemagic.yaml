@@ -1,0 +1,125 @@
+# iOS builds for the two InnovaCare Capacitor apps, on Codemagic's cloud Macs.
+# Guide: apps/innovacare-mobile/README.md ("iOS with Codemagic").
+#
+# ios-*-check      No Apple account needed. Compiles the app unsigned and keeps a Simulator
+#                  build (.app zip) as the artifact. Runs on every push to master that
+#                  touches the app, or by hand from the Codemagic dashboard.
+# ios-*-testflight Needs the Apple Developer account + the App Store Connect API key added
+#                  in Codemagic (Team settings > Integrations > Developer Portal) under the
+#                  name below. Signs, builds the .ipa and sends it to TestFlight. By hand only.
+
+definitions:
+  env: &env
+    xcode: latest
+    node: 22
+  check_scripts: &check_scripts
+    - name: Install
+      script: npm ci
+    - name: Copy web assets and config into the iOS project
+      script: npx cap sync ios
+    - name: Build for the iOS Simulator (unsigned)
+      script: |
+        set -o pipefail
+        xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+          -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | xcpretty
+        cd build/sim/Build/Products/Release-iphonesimulator && zip -qry "$CM_BUILD_DIR/$APP_DIR/App-simulator.zip" App.app
+    - name: Build for devices (unsigned, compile check only)
+      script: |
+        set -o pipefail
+        xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+          -sdk iphoneos -destination 'generic/platform=iOS' \
+          -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build | xcpretty
+  testflight_scripts: &testflight_scripts
+    - name: Install
+      script: npm ci
+    - name: Copy web assets and config into the iOS project
+      script: npx cap sync ios
+    - name: Signing profiles
+      script: xcode-project use-profiles
+    - name: Build number
+      script: cd ios/App && agvtool new-version -all $((BUILD_NUMBER + 1))
+    - name: Build the .ipa
+      script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+  check_triggers: &check_triggers
+    events: [push]
+    branch_patterns:
+      - pattern: master
+        include: true
+  testflight_publishing: &testflight_publishing
+    app_store_connect:
+      auth: integration
+      submit_to_testflight: true
+
+workflows:
+  ios-business-check:
+    name: InnovaCare Business, iOS check (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: apps/innovacare-mobile
+    environment:
+      <<: *env
+      vars:
+        APP_DIR: apps/innovacare-mobile
+    triggering: *check_triggers
+    when:
+      changeset:
+        includes: [apps/innovacare-mobile/**, codemagic.yaml]
+    scripts: *check_scripts
+    artifacts:
+      - App-simulator.zip
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-client-check:
+    name: InnovaCare client, iOS check (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: apps/innovacare-client
+    environment:
+      <<: *env
+      vars:
+        APP_DIR: apps/innovacare-client
+    triggering: *check_triggers
+    when:
+      changeset:
+        includes: [apps/innovacare-client/**, codemagic.yaml]
+    scripts: *check_scripts
+    artifacts:
+      - App-simulator.zip
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-business-testflight:
+    name: InnovaCare Business, TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: apps/innovacare-mobile
+    integrations:
+      app_store_connect: InnovaCare App Store Connect
+    environment:
+      <<: *env
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.innovacaretax.business
+    scripts: *testflight_scripts
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing: *testflight_publishing
+
+  ios-client-testflight:
+    name: InnovaCare client, TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: apps/innovacare-client
+    integrations:
+      app_store_connect: InnovaCare App Store Connect
+    environment:
+      <<: *env
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.innovacaretax.client
+    scripts: *testflight_scripts
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing: *testflight_publishing

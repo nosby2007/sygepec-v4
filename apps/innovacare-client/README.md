@@ -1,4 +1,4 @@
-# InnovaCare client app (Android, iOS later)
+# InnovaCare client app (Android and iOS)
 
 The app for clients: explore and book local businesses, follow "My bookings" and your
 tax return. A Capacitor shell around the `/m/client` screens of the Perry Tax Pro site, so a
@@ -41,3 +41,8 @@ npx cap open android
 
 A second listing next to InnovaCare Business, with its own upload key. Raise
 `versionCode` in `android/app/build.gradle` for every upload.
+
+## iOS
+
+Built on Codemagic's cloud Macs by the `ios-client-check` and `ios-client-testflight` workflows in
+`codemagic.yaml`. Setup steps are in `../innovacare-mobile/README.md` ("iOS with Codemagic").
