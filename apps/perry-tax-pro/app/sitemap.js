@@ -52,6 +52,6 @@ export default async function sitemap() {
     ...collections.map((c) => ({ url: url(`/business/directory/collections/${c.slug}`), lastModified: c.updatedAt || undefined, changeFrequency: "weekly", priority: 0.6 })),
     // A listing linked to its owner's published page redirects there, so only the page is listed.
     ...listings.filter((l) => !(l.linkedBusinessId && linked.has(l.linkedBusinessId))).map((l) => ({ url: url(`/business/directory/listing/${l.slug}`), lastModified: l.updatedAt || undefined, changeFrequency: "monthly", priority: 0.5 })),
-    ...businesses.map((b) => ({ url: url(`/business/${b.slug}`), changeFrequency: "weekly", priority: 0.7, images: image(b.coverPath ? mediaUrl(b.coverPath) : "/photos/owner.jpg") })),
+    ...businesses.map((b) => ({ url: url(`/business/${b.slug}`), lastModified: b.updatedAt || b.createdAt || undefined, changeFrequency: "weekly", priority: 0.7, images: image(b.coverPath ? mediaUrl(b.coverPath) : "/photos/owner.jpg") })),
   ];
 }

@@ -2,12 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import { SOFTWARE_SERVICES } from "@/lib/software-services";
+import { pageMeta, breadcrumb, webPage, ORG_ID } from "@/lib/seo-schema";
+import SchemaGraph from "@/components/SchemaGraph";
 
-export const metadata = {
-  title: { absolute: "Software services | InnovaCare Software" },
-  description: "Websites, SaaS products, cloud computing, AI agents, agentic automation, mobile apps, custom software, data, integrations, security, e-commerce and IT support.",
-  alternates: { canonical: "/software" },
-};
+const SW_TITLE = "Software Development Services | InnovaCare Software";
+const SW_DESCRIPTION = "Websites, SaaS products, mobile apps, AI agents, automation, cloud, data and integrations for small businesses and care organizations, built in Perry, GA.";
+const SCHEMA = [
+  webPage("CollectionPage", { path: "/software", name: SW_TITLE, description: SW_DESCRIPTION, extra: { publisher: { "@id": ORG_ID } } }),
+  { "@type": "ItemList", "@id": "https://innovacaresoftware.com/software#services", itemListElement: SOFTWARE_SERVICES.map((s, i) => ({ "@type": "ListItem", position: i + 1, url: `https://innovacaresoftware.com/software/${s.slug}`, name: s.name })) },
+  breadcrumb([["Home", "/"], ["Software services", "/software"]]),
+];
 
 const steps = [
   ["Talk", "A free call to understand your goal, your users and your budget."],
@@ -16,9 +20,12 @@ const steps = [
   ["Launch & care", "We put it live, train your team and keep it running."],
 ];
 
+export const metadata = pageMeta({ title: SW_TITLE, absolute: true, description: SW_DESCRIPTION, path: "/software", imageAlt: "Software services by InnovaCare Software" });
+
 export default function SoftwarePage() {
   return (
     <main>
+      <SchemaGraph nodes={SCHEMA} />
       <section className="plat-photo-hero">
         <Image src="/photos/software/hero.jpg" alt="Two colleagues working together on a laptop" fill priority sizes="100vw" style={{ objectFit: "cover" }} />
         <div className="container">

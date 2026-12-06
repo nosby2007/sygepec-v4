@@ -1,15 +1,43 @@
 import Link from "next/link";
+import { pageMeta, breadcrumb, webPage, ORG_ID } from "@/lib/seo-schema";
+import SchemaGraph from "@/components/SchemaGraph";
+
 import Image from "next/image";
 import Icon from "@/components/Icon";
 import { BUSINESS_PLANS, money } from "@/lib/billing";
 import { PLAN_HIGHLIGHTS, TRIAL_DAYS } from "@/lib/plans";
 
-export const metadata = {
-  title: "InnovaCare Business",
-  description: "A separate workspace for small businesses: bookkeeping, customers, online booking, reminders, invoices and a tax-ready year end.",
-  alternates: { canonical: "/business" },
-  openGraph: { images: [{ url: "/photos/shop.jpg", alt: "A small business owner serving a customer" }] },
-};
+const TITLE = "InnovaBook Business: Booking, Payments & Bookkeeping";
+const DESCRIPTION = "InnovaBook Business gives local businesses online booking, card payments, reminders, a customer list and bookkeeping in one app. Start with a free trial.";
+
+export const metadata = pageMeta({
+  title: TITLE,
+  absolute: true,
+  description: DESCRIPTION,
+  path: "/business",
+  image: "/photos/shop.jpg",
+  imageAlt: "A small business owner serving a customer",
+  keywords: ["online booking app", "appointment booking software", "small business booking", "salon booking app", "barber booking app", "booking and payments app", "small business bookkeeping", "InnovaBook", "InnovaBook Business", "Perry GA small business"],
+});
+
+const prices = Object.values(BUSINESS_PLANS).map((p) => p.cents / 100);
+const SCHEMA = [
+  {
+    "@type": "SoftwareApplication",
+    "@id": "https://innovacaresoftware.com/business#app",
+    name: "InnovaBook Business",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: "https://innovacaresoftware.com/business",
+    description: DESCRIPTION,
+    image: "https://innovacaresoftware.com/photos/shop.jpg",
+    publisher: { "@id": ORG_ID },
+    offers: { "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: String(Math.min(...prices)), highPrice: String(Math.max(...prices)), offerCount: String(prices.length) },
+    featureList: ["Online booking page", "Card payments", "Appointment reminders", "Customer list", "Bookkeeping", "Email campaigns", "Customer feedback"],
+  },
+  webPage("WebPage", { path: "/business", name: TITLE, description: DESCRIPTION, about: "https://innovacaresoftware.com/business#app" }),
+  breadcrumb([["Home", "/"], ["InnovaBook Business", "/business"]]),
+];
 
 const features = [
   ["receipt", "Daily bookkeeping", "Record income and expenses as they happen, with the receipt attached to each one."],
@@ -26,6 +54,7 @@ const features = [
 export default function BusinessPage() {
   return (
     <main>
+      <SchemaGraph nodes={SCHEMA} />
       <section className="pub-hero">
         <Image src="/photos/shop.jpg" alt="A salon owner helping a customer at the front desk" fill priority sizes="100vw" style={{ objectFit: "cover", objectPosition: "60% 50%" }} />
         <div className="container">

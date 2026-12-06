@@ -1,6 +1,6 @@
 import { Outfit, Inter } from "next/font/google";
 import "./globals.css";
-import { TAX_KEYWORDS } from "@/lib/tax-seo";
+import { TAX_BUSINESS, TAX_KEYWORDS } from "@/lib/tax-seo";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", weight: ["400", "500", "600", "700", "800"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -18,20 +18,15 @@ export const metadata = {
   authors: [{ name: "InnovaCare Software", url: "/" }],
   creator: "InnovaCare Software",
   publisher: "InnovaCare Software",
+  // No title or description here: a page without its own preview then shows its own
+  // <title> and description, instead of every shared link looking like the home page.
   openGraph: {
     type: "website",
     siteName: "InnovaCare Software",
-    title: "InnovaCare Tax | Modern Tax Preparation",
-    description: DESCRIPTION,
     locale: "en_US",
     images: [{ url: "/photos/consult.jpg", alt: "A tax preparer reviewing a return with a client" }],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "InnovaCare Tax | Modern Tax Preparation",
-    description: DESCRIPTION,
-    images: ["/photos/consult.jpg"],
-  },
+  twitter: { card: "summary_large_image", images: ["/photos/consult.jpg"] },
   robots: {
     index: true,
     follow: true,
@@ -52,6 +47,13 @@ const ORGANIZATION_JSON_LD = JSON.stringify({
       url: SITE,
       logo: { "@type": "ImageObject", url: `${SITE}/brand/innovacare-software-logo-512.png`, width: 512, height: 512 },
       image: `${SITE}/brand/innovacare-software-logo-512.png`,
+      description: "InnovaCare Software, based in Perry, Georgia: tax preparation (InnovaCare Tax), the InnovaBook booking apps for local businesses, software development, and training for care organizations.",
+      email: TAX_BUSINESS.email,
+      telephone: TAX_BUSINESS.telephone,
+      address: { "@type": "PostalAddress", ...TAX_BUSINESS.address },
+      contactPoint: [{ "@type": "ContactPoint", contactType: "customer service", telephone: TAX_BUSINESS.telephone, email: TAX_BUSINESS.email, areaServed: "US", availableLanguage: ["English"] }],
+      brand: [{ "@type": "Brand", name: "InnovaCare Tax" }, { "@type": "Brand", name: "InnovaBook" }],
+      knowsAbout: ["Tax preparation", "Small business bookkeeping", "Online appointment booking", "Software development", "Healthcare compliance training"],
       // The tax practice (AccountingService, described in full on /tax).
       subOrganization: { "@id": `${SITE}/tax#business` },
       ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
@@ -73,7 +75,7 @@ export default function RootLayout({ children }) {
         <script
           id="openai-measurement-pixel"
           dangerouslySetInnerHTML={{
-            __html: `!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");oaiq("init",{pixelId:"2h92QJECXc89x8dxaRQQH8",debug:true});`,
+            __html: `!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");oaiq("init",{pixelId:"2h92QJECXc89x8dxaRQQH8",debug:false});`,
           }}
         />
       </head>

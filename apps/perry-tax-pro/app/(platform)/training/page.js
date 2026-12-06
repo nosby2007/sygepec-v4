@@ -5,7 +5,7 @@ import { platformProduct } from "@/lib/platform-products";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: { absolute: "InnovaCare Training: NCLEX, nursing and medical exam review | InnovaCare Software" },
+  title: { absolute: "NCLEX & Nursing Exam Review | InnovaCare Training" },
   alternates: { canonical: "/training" },
 };
 

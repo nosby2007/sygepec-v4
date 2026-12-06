@@ -16,7 +16,8 @@ export async function generateMetadata({ searchParams }) {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/business/directory" },
-    openGraph: { title: TITLE, description: DESCRIPTION, url: "/business/directory", type: "website" },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/business/directory", type: "website", images: [{ url: "/photos/owner.jpg", alt: "A local business owner in Middle Georgia" }] },
+    twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/photos/owner.jpg"] },
     // Search result pages are for visitors; the city and category pages are what gets indexed.
     ...(filtered ? { robots: { index: false, follow: true } } : {}),
   };

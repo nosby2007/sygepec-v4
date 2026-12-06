@@ -19,9 +19,9 @@ export async function generateMetadata({ params }) {
   const data = await load((await params).city);
   if (!data) return { title: "City not found", robots: { index: false } };
   const title = `Local businesses in ${data.name}`;
-  const description = `${data.entries.length} local ${data.entries.length === 1 ? "business" : "businesses"} in ${data.name}: ${data.index.pairs.filter((p) => p.city === data.city.slug).map((p) => categoryOf(p.category).label.toLowerCase()).slice(0, 5).join(", ")}. Find contact details and book online.`;
+  const description = `${data.entries.length} local ${data.entries.length === 1 ? "business" : "businesses"} in ${data.name}: ${[...new Set(data.entries.map((e) => categoryOf(e.category)?.label?.toLowerCase()).filter(Boolean))].slice(0, 5).join(", ") || "services near you"}. See contact details and hours, and book online where available.`;
   const path = `/business/directory/${data.city.slug}`;
-  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, type: "website" } };
+  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, type: "website", images: [{ url: "/photos/owner.jpg", alt: "A local business owner in Middle Georgia" }] }, twitter: { card: "summary_large_image", title, description, images: ["/photos/owner.jpg"] } };
 }
 
 export default async function CityPage({ params }) {
