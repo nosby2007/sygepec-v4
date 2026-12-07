@@ -18,7 +18,7 @@ export function fromHeader(fromName, mailFrom = process.env.MAIL_FROM) {
   return `"${name}" <${address}>`;
 }
 
-export async function sendEmail({ to, subject, text, unsubscribeUrl, oneClickUrl, replyTo, fromName }, fetcher = fetch) {
+export async function sendEmail({ to, subject, text, html, unsubscribeUrl, oneClickUrl, replyTo, fromName }, fetcher = fetch) {
   if (!mailerConfigured()) throw new Error("Email sending is not configured");
   const response = await fetcher("https://api.resend.com/emails", {
     method: "POST",
@@ -28,6 +28,7 @@ export async function sendEmail({ to, subject, text, unsubscribeUrl, oneClickUrl
       to: [to],
       subject: String(subject).replace(/[\r\n]+/g, " ").slice(0, 200),
       text: unsubscribeUrl ? `${text}\n\n—\nUnsubscribe: ${unsubscribeUrl}` : text,
+      ...(html ? { html } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(oneClickUrl ? { headers: { "List-Unsubscribe": `<${oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
     }),

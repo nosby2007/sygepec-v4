@@ -9,6 +9,7 @@ Object.assign(process.env, {
   NEXT_PUBLIC_FIREBASE_API_KEY: "fake-api-key",
   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: `${PROJECT}.appspot.com`,
   SESSION_SECRET: "integration-test-secret-0123456789abcdef",
+  SERVICE_ACCESS_TOKEN: "owner",
 });
 
 const T = "perry-tax-pro";
@@ -112,7 +113,10 @@ describe("public booking", () => {
   test("a guest books a published service and gets a private manage link", async () => {
     const result = await lib.createPublicBooking("acme-salon", guestInput({ staffId: staffAllDay, start: at("13:00") }), { ip: "10.0.0.1" });
     assert.equal(result.status, "REQUESTED");
-    token = result.manageUrl.split("/booking/")[1];
+    assert.match(result.manageUrl, /^\/b\/[2-9a-zA-Z]{12}$/, "a short link, not the long sealed token");
+    token = result.manageUrl.split("/").pop();
+    assert.equal((await lib.resolveShortCode(token)).slug, "acme-salon");
+    assert.equal((await lib.openGuestBooking(result.token)).dto.staff_name, "Alex", "the long token from the app still works");
     const opened = await lib.openGuestBooking(token);
     assert.equal(opened.dto.staff_name, "Alex");
     assert.equal(opened.dto.price_cents, 4500);
@@ -129,7 +133,7 @@ describe("public booking", () => {
     const book = (i) => lib.createPublicBooking("acme-salon", guestInput({ start: at("11:00") }), { ip: `10.0.2.${i}` });
     const first = await book(1);
     const second = await book(2);
-    const names = [(await lib.openGuestBooking(first.manageUrl.split("/booking/")[1])).dto.staff_name, (await lib.openGuestBooking(second.manageUrl.split("/booking/")[1])).dto.staff_name].sort();
+    const names = [(await lib.openGuestBooking(first.manageUrl.split("/").pop())).dto.staff_name, (await lib.openGuestBooking(second.manageUrl.split("/").pop())).dto.staff_name].sort();
     assert.deepEqual(names, ["Alex", "Morgan"]);
     await assert.rejects(book(3), (e) => e.status === 409);
   });
@@ -141,7 +145,7 @@ describe("public booking", () => {
   });
   test("the guest reschedules within the business limit", async () => {
     const booked = await lib.createPublicBooking("acme-salon", guestInput({ staffId: staffAllDay, start: at("14:00") }), { ip: "10.0.4.1" });
-    const link = booked.manageUrl.split("/booking/")[1];
+    const link = booked.manageUrl.split("/").pop();
     const moved = await lib.changeGuestBooking(link, "reschedule", { start: at("15:00") });
     assert.equal(moved.reschedule_count, 1);
     await lib.changeGuestBooking(link, "reschedule", { start: at("15:30") });

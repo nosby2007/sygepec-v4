@@ -41,6 +41,34 @@ export function signature(profile) {
   return [`— ${profile?.name || "Your salon"}`, profile?.phone, fullAddress(profile)].filter(Boolean).join("\n");
 }
 
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const safeHref = (url) => (/^https:\/\//.test(String(url || "")) || /^http:\/\/localhost/.test(String(url || "")) ? esc(url) : "");
+
+// The HTML version of a customer email: a simple card that email apps render the same way
+// (tables and inline styles only), signed by the business. The plain text stays alongside.
+export function emailHtml({ business, heading, greeting, line, details = [], button = null, note = "", profile }) {
+  const href = button ? safeHref(button.url) : "";
+  const rows = details.map(([label, value]) =>
+    `<tr><td style="padding:6px 0;color:#6b7280;font-size:14px;width:84px;vertical-align:top">${esc(label)}</td><td style="padding:6px 0;color:#111827;font-size:14px;font-weight:600">${esc(value)}</td></tr>`).join("");
+  const phone = profile?.phone ? `<a href="tel:${esc(String(profile.phone).replace(/[^\d+]/g, ""))}" style="color:#4b5563;text-decoration:none">${esc(profile.phone)}</a>` : "";
+  const footer = [phone, esc(fullAddress(profile))].filter(Boolean).join(" &middot; ");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(heading)}</title></head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
+<tr><td style="background:#0f1e33;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:700">${esc(business || "Your appointment")}</td></tr>
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#111827">${esc(heading)}</h1>
+<p style="margin:0 0 6px;font-size:15px;color:#374151">${esc(greeting)}</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#374151">${esc(line)}</p>
+${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:10px 16px;margin:0 0 22px">${rows}</table>` : ""}
+${href ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td style="border-radius:999px;background:#1e63d6"><a href="${href}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">${esc(button.label)}</a></td></tr></table>` : ""}
+${note ? `<p style="margin:0;font-size:13px;color:#6b7280">${esc(note)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:18px 28px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.5;color:#4b5563"><b style="color:#111827">${esc(business)}</b>${footer ? `<br>${footer}` : ""}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 // booking: { customerName, serviceName, startMs, timeZone, status, staffName }
 // kind: NEW (just booked), CONFIRMED (owner confirmed a request), MOVED, CANCELLED, DAY_BEFORE, SOON
 export function customerMessage(kind, booking, profile, { manageUrl = "", site = SITE_DEFAULT } = {}) {
@@ -52,7 +80,7 @@ export function customerMessage(kind, booking, profile, { manageUrl = "", site =
   const withWho = booking.staffName ? ` with ${booking.staffName}` : "";
   const manage = abs(site, manageUrl);
   const page = profile?.slug ? abs(site, `/business/${profile.slug}`) : "";
-  const changeLine = manage ? `Need to change or cancel? Use your private link: ${manage}` : profile?.phone ? `Need to change it? Call ${profile.phone}.` : "";
+  const changeLine = manage ? `Need to change or cancel? ${manage}` : profile?.phone ? `Need to change it? Call ${profile.phone}.` : "";
 
   const variants = {
     NEW: booking.status === "CONFIRMED"
@@ -60,19 +88,47 @@ export function customerMessage(kind, booking, profile, { manageUrl = "", site =
       : { subject: `Request received: ${service} on ${day}`, line: `We received your request for ${service}${withWho} on ${day} at ${time}. ${business} will confirm it shortly.`, sms: `Request received for ${service} on ${day} at ${time}. We will confirm shortly.` },
     CONFIRMED: { subject: `Confirmed: ${service} on ${day}`, line: `Good news: your ${service} at ${business} on ${day} at ${time} is confirmed.`, sms: `Confirmed: ${service} on ${day} at ${time}.` },
     MOVED: { subject: `New time: ${service} on ${day}`, line: `Your ${service} at ${business} is now on ${day} at ${time}.`, sms: `Your ${service} is now on ${day} at ${time}.` },
-    CANCELLED: { subject: `Cancelled: ${service} on ${day}`, line: `Your ${service} at ${business} on ${day} at ${time} was cancelled.${page ? ` Book a new time any day: ${page}/book` : ""}`, sms: `Your ${service} on ${day} at ${time} was cancelled.` },
+    CANCELLED: { subject: `Cancelled: ${service} on ${day}`, line: `Your ${service} at ${business} on ${day} at ${time} was cancelled.`, sms: `Your ${service} on ${day} at ${time} was cancelled.` },
     DAY_BEFORE: { subject: `Reminder: ${service} on ${day} at ${time}`, line: `A reminder of your ${service}${withWho} at ${business} on ${day} at ${time}.`, sms: `Reminder: ${service} ${day} at ${time}.` },
     SOON: { subject: `See you soon: ${service} at ${time}`, line: `See you soon! Your ${service} at ${business} starts today at ${time}.${fullAddress(profile) ? ` Address: ${fullAddress(profile)}.` : ""}`, sms: `See you soon! Your ${service} starts today at ${time}.` },
   };
   const v = variants[kind];
   if (!v) throw new Error(`Unknown message kind ${kind}`);
   const showChange = kind !== "CANCELLED";
-  const text = [`Hi ${firstName(booking.customerName)},`, "", v.line, ...(showChange && changeLine ? ["", changeLine] : []), "", signature(profile)].join("\n");
-  // The private link (≈700 characters) is email-only: in a text it would be cut at the
-  // provider's limit together with the opt-out footer.
-  const smsHelp = !showChange ? "" : manage ? " To change it, use the link in your email" : "";
-  const sms = `${business}: ${v.sms}${smsHelp}${smsHelp && profile?.phone ? ` or call ${profile.phone}.` : smsHelp ? "." : profile?.phone && showChange ? ` Questions? Call ${profile.phone}.` : ""}`;
-  return { subject: v.subject, text, sms };
+  const rebook = !showChange && page ? `${page}/book` : "";
+  const text = [
+    `Hi ${firstName(booking.customerName)},`, "", v.line,
+    ...(rebook ? ["", `Book a new time any day: ${rebook}`] : []),
+    ...(showChange && changeLine ? ["", changeLine] : []),
+    "", signature(profile),
+  ].join("\n");
+  // A short link (/b/<code>) fits in a text. An old long link (≈700 characters) would be
+  // cut at the provider's limit together with the opt-out footer, so it stays email-only.
+  const shortManage = manage.length <= 80 ? manage : "";
+  const smsHelp = !showChange ? "" : shortManage ? ` Change or cancel: ${shortManage}` : manage ? " To change it, use the link in your email" : "";
+  const sms = shortManage && showChange
+    ? `${business}: ${v.sms}${smsHelp}`
+    : `${business}: ${v.sms}${smsHelp}${smsHelp && profile?.phone ? ` or call ${profile.phone}.` : smsHelp ? "." : profile?.phone && showChange ? ` Questions? Call ${profile.phone}.` : ""}`;
+  const html = emailHtml({
+    business: profile?.name || "",
+    heading: {
+      NEW: booking.status === "CONFIRMED" ? "You're booked" : "Request received",
+      CONFIRMED: "Your booking is confirmed", MOVED: "Your booking has a new time", CANCELLED: "Your booking was cancelled",
+      DAY_BEFORE: "Appointment reminder", SOON: "See you soon",
+    }[kind],
+    greeting: `Hi ${firstName(booking.customerName)},`,
+    line: v.line,
+    details: [
+      ["Service", service],
+      ["When", `${day} at ${time}`],
+      ...(booking.staffName ? [["With", booking.staffName]] : []),
+      ...(fullAddress(profile) ? [["Where", fullAddress(profile)]] : []),
+    ],
+    button: showChange && manage ? { label: "View, change or cancel", url: manage } : rebook ? { label: "Book a new time", url: rebook } : null,
+    note: showChange && !manage && profile?.phone ? `Need to change it? Call ${profile.phone}.` : showChange && manage ? "This link is personal to you. Please don't share it." : "",
+    profile,
+  });
+  return { subject: v.subject, text, sms, html };
 }
 
 // event: NEW, CANCELLED (by the customer), MOVED (by the customer)

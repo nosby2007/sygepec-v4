@@ -23,10 +23,26 @@ test("customer messages are branded with the business and carry no price", () =>
   assert.match(m.text, /https:\/\/innovacaresoftware\.com\/business\/glamour-african-hair-braiding\/booking\/tok/);
   assert.match(m.text, /— Glamour African Hair Braiding\n\(478\) 960-0406\n211 Rusty Plow Ln, Perry, GA 31069$/);
   assert.match(m.sms, /^Glamour African Hair Braiding: Booked:/);
-  assert.doesNotMatch(m.sms, /https?:/, "the long private link never goes in a text");
+  assert.doesNotMatch(m.sms, /https?:/, "an old long private link never goes in a text");
   assert.match(m.sms, /use the link in your email or call \(478\) 960-0406\.$/);
   assert.ok(m.sms.length < 300);
-  assert.doesNotMatch(m.text + m.sms, /220|\$|InnovaCare Tax|Waist/);
+  assert.doesNotMatch(m.text + m.sms + m.html, /220|\$|InnovaCare Tax|Waist/);
+});
+
+test("a short link goes in the text, and the email has a button instead of a raw link", () => {
+  const m = customerMessage("NEW", booking, profile, { manageUrl: "/b/Ab3dE9xK2pQr" });
+  assert.match(m.sms, /Change or cancel: https:\/\/innovacaresoftware\.com\/b\/Ab3dE9xK2pQr$/);
+  assert.ok(m.sms.length < 160);
+  assert.match(m.text, /Need to change or cancel\? https:\/\/innovacaresoftware\.com\/b\/Ab3dE9xK2pQr/);
+  assert.match(m.html, /<a href="https:\/\/innovacaresoftware\.com\/b\/Ab3dE9xK2pQr"[^>]*>View, change or cancel<\/a>/);
+  assert.match(m.html, /Boho Knotless/);
+  assert.match(m.html, /211 Rusty Plow Ln, Perry, GA 31069/);
+});
+
+test("the email escapes names typed by customers and owners", () => {
+  const m = customerMessage("NEW", { ...booking, customerName: "<script>x</script>" }, { ...profile, name: "A & B <Salon>" }, { manageUrl: "/b/Ab3dE9xK2pQr" });
+  assert.doesNotMatch(m.html, /<script>|<Salon>/);
+  assert.match(m.html, /A &amp; B &lt;Salon&gt;/);
 });
 
 test("a request says it awaits confirmation; without a link the phone is offered", () => {
@@ -39,8 +55,9 @@ test("a request says it awaits confirmation; without a link the phone is offered
 test("cancellation offers to book again and no change link", () => {
   const m = customerMessage("CANCELLED", booking, profile, { manageUrl: "/x" });
   assert.match(m.text, /\/business\/glamour-african-hair-braiding\/book/);
-  assert.doesNotMatch(m.text, /private link/);
+  assert.doesNotMatch(m.text, /change or cancel/);
   assert.doesNotMatch(m.sms, /Manage/);
+  assert.match(m.html, />Book a new time<\/a>/);
 });
 
 test("the day-before reminder names the day instead of saying tomorrow", () => {
