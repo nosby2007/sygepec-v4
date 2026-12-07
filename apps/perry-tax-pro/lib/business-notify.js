@@ -12,9 +12,9 @@ import { customerMessage, ownerAlert } from "@/lib/business-notify-shared";
 // function here swallows provider errors and reports which channels went out.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 
-export async function emailForBusiness(profile, { to, subject, text, unsubscribeUrl, oneClickUrl }) {
+export async function emailForBusiness(profile, { to, subject, text, html, unsubscribeUrl, oneClickUrl }) {
   if (!mailerConfigured() || !to) return false;
-  return sendEmail({ to, subject, text, unsubscribeUrl, oneClickUrl, replyTo: profile?.email || undefined, fromName: profile?.name }).then(() => true, () => false);
+  return sendEmail({ to, subject, text, html, unsubscribeUrl, oneClickUrl, replyTo: profile?.email || undefined, fromName: profile?.name }).then(() => true, () => false);
 }
 
 // Customers get texts only if they agreed for this business (scope biz_<uid>); the owner's
@@ -34,7 +34,7 @@ export async function textForBusiness(profile, { to, body, audience = "customer"
 
 async function both(profile, { email, phone, message, audience = "customer" }) {
   const sent = [];
-  if (await emailForBusiness(profile, { to: email, subject: message.subject, text: message.text })) sent.push("email");
+  if (await emailForBusiness(profile, { to: email, subject: message.subject, text: message.text, html: message.html })) sent.push("email");
   if (await textForBusiness(profile, { to: phone, body: message.sms, audience })) sent.push("text");
   return sent;
 }

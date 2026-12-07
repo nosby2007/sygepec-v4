@@ -64,9 +64,9 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
         <div className="alert alert-info">
           <Icon name="link" size={16} />
           <div className="stack-sm" style={{ minWidth: 0 }}>
-            <b>Save your booking link</b>
-            <span className="small">Use it to check, change or cancel this booking. We have not emailed it to you, so keep it somewhere safe and don&apos;t share it.</span>
-            <code className="small" style={{ wordBreak: "break-all" }}>{link}</code>
+            <b>Your booking link</b>
+            <span className="small">Use it to check, change or cancel this booking.{state.done.emailed ? " We also sent it to your email." : " Keep it somewhere safe."} It is personal, so please don&apos;t share it.</span>
+            <code className="small" style={{ wordBreak: "break-all" }}>{link.replace(/^https?:\/\//, "")}</code>
             <div className="row">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => navigator.clipboard.writeText(link).then(() => setState({ ...state, copied: true }), () => {})}><Icon name="clipboard" size={14} /> {state.copied ? "Copied" : "Copy link"}</button>
               <a className="btn btn-ghost btn-sm" href={state.done.manageUrl}>Open booking</a>

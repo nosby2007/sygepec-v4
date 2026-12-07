@@ -4,8 +4,9 @@ import { allows } from "@/lib/plans";
 import crypto from "node:crypto";
 import {
   commitWrites, createWrite, deleteWrite, getDocument, isConflict, queryCollection, refreshIdToken, replaceWrite,
-  signInAnonymously, TAX_TENANT,
+  setDocument, signInAnonymously, TAX_TENANT,
 } from "@/lib/firebase";
+import { serviceToken } from "@/lib/service-identity";
 import {
   availableSlots, cellKey, coveredCells, offeredResource, parseBookingSettings, pickResource, seatResources,
 } from "@/lib/booking";
@@ -468,7 +469,7 @@ export async function createPublicBooking(slug, input, { ip = "unknown", app = n
     },
   });
   const token = await seal({ b: id, bid: profile.businessId, s: profile.slug, rt: guest.refreshToken }, GUEST_LINK, "400d");
-  const manageUrl = `/business/${profile.slug}/booking/${token}`;
+  const manageUrl = await guestManageUrl(token, { bookingId: id, slug: profile.slug });
   // The guest ticked "Text me about this booking": recorded before the first text goes out.
   if (input.smsConsent === true && booking.customerPhone) await setSmsConsent(booking.customerPhone, `biz_${profile.businessId}`, true, { source: "public-booking" }).catch(() => null);
   // With a deposit the client pays now, and both sides hear about the booking once it is
@@ -480,10 +481,11 @@ export async function createPublicBooking(slug, input, { ip = "unknown", app = n
     })
     : null;
   // The booking is saved; messages are best-effort and never fail the request.
-  if (!pay) await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
+  const [sent] = pay ? [] : await Promise.all([notifyCustomer("NEW", booking, profile, { manageUrl }), notifyOwner("NEW", booking, profile)]);
   return {
     id,
     status,
+    emailed: Array.isArray(sent) && sent.includes("email"),
     depositUrl: pay?.url || null,
     depositCents: pay?.cents || 0,
     when: whenLabel(startMs, settings.timeZone),
@@ -495,7 +497,34 @@ export async function createPublicBooking(slug, input, { ip = "unknown", app = n
   };
 }
 
-export async function openGuestBooking(token) {
+// The sealed guest token is ~700 characters, far too long to show anyone. What the guest
+// receives is a short code instead (innovacaresoftware.com/b/<code>), stored server-only in
+// guestLinks/{code} next to the sealed token. 12 characters from 55 → about 69 bits.
+const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+const SHORT_CODE = /^[2-9a-zA-Z]{12}$/;
+export const isShortCode = (value) => typeof value === "string" && SHORT_CODE.test(value);
+
+export async function guestManageUrl(token, { bookingId, slug }) {
+  try {
+    const code = Array.from({ length: 12 }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join("");
+    await setDocument(`guestLinks/${code}`, { token, bookingId, slug, createdAt: new Date().toISOString() }, await serviceToken(), { createOnly: true });
+    return `/b/${code}`;
+  } catch (error) {
+    // The long link still works: a booking never fails over its short link.
+    console.error("Short booking link failed", error.status || "", error.message);
+    return `/business/${slug}/booking/${token}`;
+  }
+}
+
+// { token, slug } behind a short code, or null.
+export async function resolveShortCode(code) {
+  if (!isShortCode(code)) return null;
+  const row = await getDocument(`guestLinks/${code}`, await serviceToken()).catch(() => null);
+  return row?.token ? { token: row.token, slug: row.slug || "" } : null;
+}
+
+export async function openGuestBooking(tokenOrCode) {
+  const token = isShortCode(tokenOrCode) ? (await resolveShortCode(tokenOrCode))?.token : tokenOrCode;
   const link = await unseal(token, GUEST_LINK);
   const id = safeId(link?.b);
   if (!id) return null;
@@ -559,7 +588,7 @@ export async function changeGuestBooking(token, action, input = {}) {
         };
       },
     });
-    const manageUrl = `/business/${opened.slug || profile.slug}/booking/${token}`;
+    const manageUrl = isShortCode(token) ? `/b/${token}` : await guestManageUrl(token, { bookingId: booking.id, slug: opened.slug || profile.slug });
     await Promise.all([notifyCustomer("MOVED", next, profile, { manageUrl }), notifyOwner("MOVED", next, profile)]);
     return bookingDto({ ...next, id: booking.id });
   }
