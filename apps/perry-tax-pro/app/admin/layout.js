@@ -17,6 +17,7 @@ const staffLinks = (isAdmin) => [
   { href: "/admin/payments", label: "Payments & growth", icon: "dollar" },
   ...(isAdmin ? [
     { href: "/admin/refunds", label: "Refunds", icon: "refresh" },
+    { href: "/admin/surveys", label: "App surveys", icon: "star" },
     { href: "/admin/team", label: "Team and reports", icon: "users" },
     { href: "/admin/content", label: "Website", icon: "megaphone" },
     { href: "/admin/directory", label: "Business directory", icon: "store" },

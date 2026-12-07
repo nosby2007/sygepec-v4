@@ -15,6 +15,7 @@ const ITEMS = [
   { icon: "receipt", title: "Invoices & bookkeeping", text: "Invoices, income, expenses, receipts and your books", href: "/portal/business/accounting" },
   { icon: "wallet", title: "Plan & billing", text: "Your InnovaBook plan, statements and payment method", href: "/portal/business/plan" },
   { icon: "shield", title: "Security", text: "Two-step sign-in and your password", href: "/portal/security" },
+  { icon: "star", title: "Give feedback", text: "A 1-minute survey about the app", href: "/m/feedback" },
   { icon: "help", title: "Help center", text: "How-tos, tips and contact", href: "/m/business/help" },
   { icon: "file", title: "Terms & privacy", text: "Terms of service and privacy policy", href: "/terms" },
   { icon: "help", title: "Support", text: "Ask for help and see our replies", href: "/portal/support" },

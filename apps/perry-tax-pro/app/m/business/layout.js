@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { appMode, getFirebaseSession, hasBusinessAccess, nativeApp } from "@/lib/auth";
 import TabBar from "@/components/mobile/TabBar";
+import SurveyPrompt from "@/components/survey/SurveyPrompt";
 
 export default async function BusinessAppLayout({ children }) {
   // Sign-in stays inside the app; other accounts go to their own screens.
@@ -13,6 +14,7 @@ export default async function BusinessAppLayout({ children }) {
     <>
       {children}
       <TabBar />
+      <SurveyPrompt />
     </>
   );
 }

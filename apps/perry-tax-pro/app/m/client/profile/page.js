@@ -45,6 +45,7 @@ export default async function Page() {
             : row("/m/business/appointments", "store", "My business", "Open your business tabs"))}
           {row(session.accountType === "BUSINESS" ? "/portal/business" : "/portal/security", "lock", "Security", "Password and two-step sign-in", true)}
           {row("/portal/support", "help", "Support", "Ask for help and see our replies")}
+          {row("/m/feedback", "star", "Give feedback", "A 1-minute survey about the app")}
           {row("/m/account/delete", "x", "Delete account", "Remove your account and sign-in")}
         </div>
       )}
