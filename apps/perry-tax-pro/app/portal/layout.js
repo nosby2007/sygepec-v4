@@ -1,4 +1,5 @@
 import AppShell from "@/components/AppShell";
+import SurveyPrompt from "@/components/survey/SurveyPrompt";
 import { appMode, requireRole } from "@/lib/auth";
 
 export const metadata = { title: "Client Portal", robots: { index: false } };
@@ -11,6 +12,7 @@ const taxLinks = [
   { href: "/portal/appointments", label: "Appointments", icon: "calendar" },
   { href: "/portal/messages", label: "Messages", icon: "chat" },
   { href: "/portal/support", label: "Support", icon: "help" },
+  { href: "/portal/feedback", label: "Give feedback", icon: "star" },
   { href: "/portal/security", label: "Security", icon: "shield" },
 ];
 
@@ -26,10 +28,11 @@ const businessLinks = [
   { href: "/portal/business/accounting", label: "Accounting", icon: "book" },
   { href: "/portal/business/plan", label: "Plan & payments", icon: "wallet" },
   { href: "/portal/support", label: "Support", icon: "help" },
+  { href: "/portal/feedback", label: "Give feedback", icon: "star" },
   { href: "/portal/security", label: "Security", icon: "shield" },
 ];
 
 export default async function PortalLayout({ children }) {
   const [s, app] = await Promise.all([requireRole("CLIENT"), appMode()]);
-  return <AppShell links={s.accountType === "BUSINESS" ? businessLinks : taxLinks} user={s} app={app}>{children}</AppShell>;
+  return <AppShell links={s.accountType === "BUSINESS" ? businessLinks : taxLinks} user={s} app={app}>{children}<SurveyPrompt /></AppShell>;
 }
