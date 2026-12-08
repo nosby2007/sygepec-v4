@@ -86,14 +86,39 @@ created on Windows with `npx cap add ios`; Codemagic builds it on its Macs from
 5. Start `ios-business-testflight`. The build shows up in TestFlight about 15 min later;
    add testers there.
 
+### Push notifications on iOS
+
+Both iOS apps are wired like Android: Firebase Cloud Messaging, so the server
+(`apps/perry-tax-pro/lib/push.js`) sends the same message to every phone. In the projects:
+Firebase Messaging (Swift package), `GoogleService-Info.plist` (Firebase iOS apps
+`1:171326187440:ios:6b6c…` business and `1:171326187440:ios:6b97…` client),
+`App.entitlements` (`aps-environment`) and `AppDelegate.swift`, which turns Apple's device
+token into the FCM token the app registers.
+
+What only the account owner can do, once the Apple Developer account exists:
+
+1. developer.apple.com > Certificates, IDs & Profiles > **Keys** > **+**: name it
+   "InnovaBook push", tick **Apple Push Notifications service (APNs)**, Continue, Register.
+   Download the `.p8` (only once) and note the **Key ID** and your **Team ID** (top right).
+   Keep the file to yourself: it never goes in the repo or a chat.
+2. console.firebase.google.com > sygepec-v4 > Project settings > **Cloud Messaging** >
+   Apple app configuration: for **each** iOS app (InnovaBook and InnovaBook Business), upload
+   the same `.p8` under "APNs Authentication Key" with its Key ID and Team ID.
+3. Identifiers: open `com.innovabook.business` and `com.innovabook.app` (Codemagic creates
+   them on the first TestFlight build, or create them with **+**) and tick
+   **Push Notifications**. Then rebuild with the TestFlight workflow so the signing profile
+   includes push.
+4. Test: install from TestFlight, sign in, allow notifications, then make a booking on the
+   business's page; the owner's iPhone should ring.
+
 ### 3. App Store review
 
 - Privacy policy: `https://innovacaresoftware.com/privacy`; support URL:
   `https://innovacaresoftware.com/contact`.
 - Give reviewers a demo login (a business account with a few bookings).
 - Apple rejects apps that only wrap a website (guideline 4.2). This one uses the native share
-  sheet, haptics, camera/photos, offline screen and status bar; push notifications would help
-  further.
+  sheet, haptics, camera/photos, offline screen, status bar, Face ID lock and push
+  notifications.
 - Screenshots: 6.9" and 6.5" iPhone (the Simulator build can produce them).
 
 ### Icon and splash
