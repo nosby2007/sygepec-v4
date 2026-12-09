@@ -4,6 +4,7 @@ import PlanCard from "@/components/mobile/PlanCard";
 import { splitInvoices } from "@/lib/billing";
 import { getPayout } from "@/lib/connect";
 import { iosApp } from "@/lib/auth";
+import { plansOnWeb } from "@/lib/app-mode";
 import { loadBilling } from "./load";
 
 export const metadata = { title: "Plan & payments" };
@@ -27,7 +28,7 @@ export default async function Page() {
     <main className="m-main">
       <div className="m-head"><Link className="m-back" href="/m/business/profile"><Icon name="back" size={24} /> Plan &amp; payments</Link></div>
       {b.summary.state === "past_due" && (ios
-        ? <div className="m-alert">Your last plan payment failed.</div>
+        ? <div className="m-alert">Your last plan payment failed. <a href={plansOnWeb()} target="_blank" rel="noopener noreferrer">Update your card on our website</a> to keep your plan.</div>
         : <div className="m-alert">Your last payment failed. <Link href="/m/business/billing/payment">Update your card</Link> to keep your plan.</div>)}
       {overdue.length > 0 && b.summary.state !== "past_due" && <div className="m-alert">You have {overdue.length} unpaid invoice{overdue.length === 1 ? "" : "s"}. <Link href="/m/business/billing/history?tab=overdue">See them</Link></div>}
       <PlanCard summary={b.summary} href="/m/business/billing/subscription" />
@@ -39,7 +40,7 @@ export default async function Page() {
         {!ios && <Row href="/m/business/billing/payment" icon="card" title="Card on file" text={card} />}
         <Row href="/m/business/billing/bank" icon="bank" title="Getting paid by clients" text={payout?.chargesEnabled ? (payout.payoutsEnabled ? "Clients pay you by card · payouts on" : "Card payments on · payouts pending") : "Add your bank to take card payments"} />
       </div>
-      <p className="m-sub" style={{ marginTop: 16 }}>{ios ? "" : "Your InnovaBook plan is billed monthly by card through Stripe. "}Client payments go straight to your own bank, never through us.</p>
+      <p className="m-sub" style={{ marginTop: 16 }}>{ios ? "Your plan and card are managed on the InnovaBook website. " : "Your InnovaBook plan is billed monthly by card through Stripe. "}Client payments go straight to your own bank, never through us.</p>
     </main>
   );
 }

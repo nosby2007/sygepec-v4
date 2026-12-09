@@ -5,6 +5,7 @@ import { allows } from "@/lib/plans";
 import Icon from "@/components/Icon";
 import { dollars, shortDay } from "@/components/mobile/format";
 import InviteClients from "@/components/mobile/InviteClients";
+import WebPlansLink from "@/components/mobile/WebPlansLink";
 import { ShareButton } from "@/components/mobile/ProfileTools";
 
 export const metadata = { title: "Grow" };
@@ -68,7 +69,8 @@ export default async function Page() {
           <div><span>Campaigns</span><b>{sent.length}</b></div>
           <div><span>Can receive</span><b>{h.customers.filter((c) => c.marketingConsent && c.email).length}</b></div>
         </div>
-        {(canCampaign || !ios) && <Link className="m-btn ghost m-gap" href={canCampaign ? "/portal/business/growth" : "/portal/business/plan?upgrade=CAMPAIGNS"}>{canCampaign ? "Write a campaign" : "See plans"}</Link>}
+        {!canCampaign && ios ? <WebPlansLink upgrade="CAMPAIGNS" label="See plans" className="m-btn ghost m-gap" />
+          : <Link className="m-btn ghost m-gap" href={canCampaign ? "/portal/business/growth" : "/portal/business/plan?upgrade=CAMPAIGNS"}>{canCampaign ? "Write a campaign" : "See plans"}</Link>}
       </div>
 
       <div className="m-card">
@@ -85,7 +87,8 @@ export default async function Page() {
           <div><span>Requested</span><b>{h.feedbackRequests.length}</b></div>
           <div><span>Featured</span><b>{h.feedback.filter((f) => f.featured).length}</b></div>
         </div>
-        {(canFeedback || !ios) && <Link className="m-btn ghost m-gap" href={canFeedback ? "/portal/business/growth" : "/portal/business/plan?upgrade=FEEDBACK"}>{canFeedback ? "Manage reviews" : "See plans"}</Link>}
+        {!canFeedback && ios ? <WebPlansLink upgrade="FEEDBACK" label="See plans" className="m-btn ghost m-gap" />
+          : <Link className="m-btn ghost m-gap" href={canFeedback ? "/portal/business/growth" : "/portal/business/plan?upgrade=FEEDBACK"}>{canFeedback ? "Manage reviews" : "See plans"}</Link>}
       </div>
 
       <div className="m-card">
