@@ -5,7 +5,7 @@ import { getFirebaseSession } from "@/lib/auth";
 import { syncConnect } from "@/lib/connect";
 import { paymentsReady } from "@/lib/payments";
 
-export const metadata = { title: "Bank & payouts" };
+export const metadata = { title: "Getting paid" };
 export const dynamic = "force-dynamic";
 
 // Where clients' card payments go: the business's own Stripe account and bank.
@@ -18,7 +18,7 @@ export default async function Page() {
   const status = on ? (payout.payoutsEnabled ? ["ok", "Active"] : ["warn", "Payouts pending"]) : payout?.stripeAccountId ? ["warn", "Setup not finished"] : ["bad", "Not connected"];
   return (
     <main className="m-main">
-      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Bank &amp; payouts</Link></div>
+      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Getting paid</Link></div>
       {!ready ? <div className="m-alert info">Online payments are being set up.</div> : (
         <>
           <div className="m-card">

@@ -6,7 +6,7 @@ import { BUSINESS_PLANS, money } from "@/lib/billing";
 import { PLAN_HIGHLIGHTS, PLAN_ORDER } from "@/lib/plans";
 import { loadBilling, longDate } from "../load";
 
-export const metadata = { title: "Your subscription" };
+export const metadata = { title: "My plan" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
@@ -15,13 +15,13 @@ export default async function Page() {
   const subscribed = ["active", "ending", "past_due"].includes(s.state);
   return (
     <main className="m-main">
-      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Your subscription</Link></div>
+      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> My plan</Link></div>
       <PlanCard summary={s}>
         {subscribed && (
           <div className="m-gap">
             {s.state === "ending"
               ? <BillingButton body={{ action: "resumePlan" }} label="Keep my plan" className="m-btn" ok="Your plan will keep renewing." busyLabel="Saving…" />
-              : <BillingButton body={{ action: "cancelPlan" }} label="Cancel plan" className="m-btn danger" busyLabel="Saving…"
+              : <BillingButton body={{ action: "cancelPlan" }} label="Stop renewing" className="m-btn danger" busyLabel="Saving…"
                   confirm={`Cancel your ${s.name} plan? You keep every feature until ${longDate(s.date)}, then it stops renewing.`}
                   ok="Your plan will end at the close of this billing period." />}
           </div>

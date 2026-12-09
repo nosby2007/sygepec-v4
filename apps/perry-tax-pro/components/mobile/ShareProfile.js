@@ -111,26 +111,26 @@ export default function ShareProfile({ url, name }) {
   return (
     <>
       <div className="m-card m-share">
-        <h3>Profile link</h3>
+        <h3>Your booking link</h3>
         <button type="button" className="m-share-link" onClick={copy} aria-label="Copy your page link">{url.replace(/^https?:\/\//, "")}</button>
-        <p>Share your link on social media, by text or in a direct message so clients can book you directly.</p>
+        <p>Put it in your Instagram bio, your Google listing or a text to a regular. Anyone who taps it sees your services and picks a time.</p>
         <div className="m-list m-gap" style={{ border: 0, borderRadius: 0 }}>
-          <button type="button" className="m-row" onClick={copy}><div className="m-row-text"><b>Copy link</b></div><Icon name="copy" size={22} /></button>
-          <a className="m-row" href={sms}><div className="m-row-text"><b>Send link via message</b></div><Icon name="mail" size={22} /></a>
-          <button type="button" className="m-row" onClick={async () => { tap(); const r = await shareLink({ title: name, text: `Book with ${name} online:`, url }); if (r === "copied") say("Link copied."); }}><div className="m-row-text"><b>Share link</b></div><Icon name="share" size={22} /></button>
+          <button type="button" className="m-row" onClick={copy}><div className="m-row-text"><b>Copy</b></div><Icon name="copy" size={22} /></button>
+          <a className="m-row" href={sms}><div className="m-row-text"><b>Text it to a client</b></div><Icon name="mail" size={22} /></a>
+          <button type="button" className="m-row" onClick={async () => { tap(); const r = await shareLink({ title: name, text: `Book with ${name} online:`, url }); if (r === "copied") say("Link copied."); }}><div className="m-row-text"><b>More ways to share</b></div><Icon name="share" size={22} /></button>
         </div>
       </div>
 
       <div className="m-card m-share">
-        <h3>Profile QR code</h3>
-        <p>Download your QR code and put it in your front window, at your desk, on flyers or on your business cards.</p>
+        <h3>Scan-to-book code</h3>
+        <p>Clients point their camera at it and land on your booking page. Tape it by the mirror, print it on your receipts or add it to a flyer.</p>
         {/* Generated locally from your own page link; contains no script. */}
         <div className="m-qr big" dangerouslySetInnerHTML={{ __html: svg }} />
         <div className="m-btns two">
           <button type="button" className="m-btn ghost" onClick={shareQr}><Icon name="share" size={18} /> Share</button>
-          <button type="button" className="m-btn" onClick={download}><Icon name="download" size={18} /> Download</button>
+          <button type="button" className="m-btn" onClick={download}><Icon name="download" size={18} /> Save image</button>
         </div>
-        <p className="m-sub" style={{ margin: "12px 0 0", fontSize: 13 }}>The download is a printable card with your business name and the code.</p>
+        <p className="m-sub" style={{ margin: "12px 0 0", fontSize: 13 }}>The image is a ready-to-print card with your business name.</p>
       </div>
       <canvas ref={canvas} hidden />
       {note && <div className="m-toast" role="status">{note}</div>}

@@ -3,7 +3,7 @@ import Icon from "@/components/Icon";
 import BillingButton from "@/components/mobile/BillingButton";
 import { loadBilling } from "../load";
 
-export const metadata = { title: "Payment method" };
+export const metadata = { title: "Card on file" };
 export const dynamic = "force-dynamic";
 
 const BRANDS = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", discover: "Discover", diners: "Diners Club", jcb: "JCB", unionpay: "UnionPay" };
@@ -15,7 +15,7 @@ export default async function Page() {
   const c = b.card;
   return (
     <main className="m-main">
-      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Payment method</Link></div>
+      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Card on file</Link></div>
       {b.summary.state === "past_due" && <div className="m-alert">Your last payment failed. Update your card and Stripe will try again.</div>}
       {c ? (
         <div className="m-paycard">

@@ -95,7 +95,7 @@ export default function ClientList({ customers }) {
         </>
       )}
 
-      <button type="button" className="m-fab wide" onClick={() => { tap(); setEditing({}); }}><Icon name="plus" size={22} stroke={2} /> Add Client</button>
+      <button type="button" className="m-fab wide" onClick={() => { tap(); setEditing({}); }}><Icon name="plus" size={22} stroke={2} /> New client</button>
       {open && <ClientSheet client={open} onClose={() => setOpen(null)} onEdit={() => { setEditing(open); setOpen(null); }} />}
       {importing && <Sheet title="Import clients" onClose={() => setImporting(false)}><CustomerImport variant="mobile" onDone={() => router.refresh()} /></Sheet>}
       {editing && <ClientForm client={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}

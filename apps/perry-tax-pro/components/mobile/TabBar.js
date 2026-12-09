@@ -4,11 +4,11 @@ import { usePathname } from "next/navigation";
 import Icon from "@/components/Icon";
 
 const BUSINESS_TABS = [
-  { href: "/m/business/appointments", label: "Appointments", icon: "calendar" },
+  { href: "/m/business/appointments", label: "Agenda", icon: "calendar" },
   { href: "/m/business/clients", label: "Clients", icon: "users" },
-  { href: "/m/business/checkout", label: "Checkout", icon: "receipt" },
-  { href: "/m/business/marketing", label: "Marketing", icon: "megaphone" },
-  { href: "/m/business/profile", label: "Profile", icon: "store" },
+  { href: "/m/business/marketing", label: "Grow", icon: "megaphone" },
+  { href: "/m/business/checkout", label: "Get paid", icon: "wallet" },
+  { href: "/m/business/profile", label: "Business", icon: "store" },
 ];
 
 // The client app (/m/client): business pages and booking stay under Explore.

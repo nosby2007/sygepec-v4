@@ -5,7 +5,7 @@ import { queryCollection, TAX_TENANT } from "@/lib/firebase";
 import { safeId } from "@/lib/security";
 import Checkout from "@/components/mobile/Checkout";
 
-export const metadata = { title: "Checkout" };
+export const metadata = { title: "Get paid" };
 
 export default async function Page({ searchParams }) {
   const session = await getFirebaseSession();
