@@ -213,7 +213,7 @@ export const ASSISTANT_SCHEMA = {
     reply: { type: "string" },
     drafts: { type: "array", items: { type: "string" } },
     action: { type: "string", enum: ASSISTANT_ACTIONS },
-    category: { type: "string", enum: ["", ...SUPPORT_CATEGORIES] },
+    category: { type: "string", description: `For action human: one of ${SUPPORT_CATEGORIES.join(", ")}; otherwise empty` },
     search: {
       type: "object",
       properties: CONCIERGE_SCHEMA.properties,
