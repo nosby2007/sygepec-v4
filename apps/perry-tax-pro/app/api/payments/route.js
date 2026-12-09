@@ -1,7 +1,7 @@
 import { audit } from "@/lib/audit";
 import { appMode, getFirebaseSession } from "@/lib/auth";
 import {
-  PaymentError, chooseRefundTransfer, setFee, setSubscriptionCancel, startCheckout, startSubscription,
+  PaymentError, chooseRefundTransfer, openBillingPortal, setFee, setSubscriptionCancel, startCheckout, startSubscription,
 } from "@/lib/payments";
 import { ConnectError, invoicePayLink, payoutDashboard, setDeposit, setServiceRate, setTaxRates, startConnect } from "@/lib/connect";
 import { ServiceIdentityError } from "@/lib/service-identity";
@@ -22,6 +22,7 @@ const ACTIONS = {
   plan: (s, b, app) => startSubscription(s, String(b.plan || ""), app),
   cancelPlan: (s) => setSubscriptionCancel(s, true),
   resumePlan: (s) => setSubscriptionCancel(s, false),
+  billingPortal: (s, b, app) => openBillingPortal(s, b.flow, app),
   connect: (s, b, app) => startConnect(s, app),
   payouts: (s) => payoutDashboard(s),
   taxRates: (s, b) => setTaxRates(s, b),

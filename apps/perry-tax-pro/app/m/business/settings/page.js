@@ -6,14 +6,16 @@ export const metadata = { title: "Settings" };
 
 // Each entry opens the full screen for that setting (most are shared with the website).
 const ITEMS = [
-  { icon: "card", title: "Payments & checkout", text: "Connect your payment account, payouts and tax set-aside", href: "/portal/business/plan" },
+  { icon: "card", title: "Bank & payouts", text: "Connect your bank to take card payments and get paid", href: "/m/business/billing/bank" },
+  { icon: "bell", title: "Notifications", text: "Bookings, cancellations, reviews and billing updates", href: "/m/business/notifications" },
+  { icon: "qr", title: "Share profile & QR code", text: "Your booking link and a printable QR code", href: "/m/business/share" },
   { icon: "layers", title: "Services", text: "Add services, prices, durations and photos", href: "/portal/business/workspace" },
   { icon: "clock", title: "Schedule & hours", text: "Opening hours, closed days, notice and cancellation rules", href: "/portal/business/profile" },
   { icon: "users", title: "Staff", text: "Add team members, their services and working hours", href: "/portal/business/team" },
   { icon: "store", title: "Business details", text: "Name, address, contact details, description and public link", href: "/portal/business/profile" },
   { icon: "link", title: "Online booking", text: "Publish your page and choose whether bookings confirm automatically", href: "/portal/business/profile" },
   { icon: "receipt", title: "Invoices & bookkeeping", text: "Invoices, income, expenses, receipts and your books", href: "/portal/business/accounting" },
-  { icon: "wallet", title: "Plan & billing", text: "Your InnovaBook plan, statements and payment method", href: "/portal/business/plan" },
+  { icon: "wallet", title: "Subscription & billing", text: "Your plan, invoices, billing history and payment method", href: "/m/business/billing" },
   { icon: "shield", title: "Security", text: "Two-step sign-in and your password", href: "/portal/security" },
   { icon: "star", title: "Give feedback", text: "A 1-minute survey about the app", href: "/m/feedback" },
   { icon: "help", title: "Help center", text: "How-tos, tips and contact", href: "/m/business/help" },

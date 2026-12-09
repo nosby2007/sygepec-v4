@@ -108,5 +108,38 @@ export async function changeSubscriptionPlan(subscription, { plan, cents, name }
   }, fetcher);
 }
 
+// A customer's subscription invoices, newest first (amounts in cents, dates in seconds).
+export const listInvoices = (customer, fetcher = fetch) =>
+  call("GET", `/invoices?customer=${encodeURIComponent(customer)}&limit=36`, null, fetcher);
+
+// The card a subscription is charged to: the subscription's own, else the customer's default.
+export async function subscriptionCard(subscriptionId, customer, fetcher = fetch) {
+  const sub = subscriptionId ? await call("GET", `/subscriptions/${encodeURIComponent(subscriptionId)}?expand%5B%5D=default_payment_method`, null, fetcher).catch(() => null) : null;
+  let method = sub?.default_payment_method;
+  if (!method?.card && customer) {
+    const cust = await call("GET", `/customers/${encodeURIComponent(customer)}?expand%5B%5D=invoice_settings.default_payment_method`, null, fetcher).catch(() => null);
+    method = cust?.invoice_settings?.default_payment_method;
+  }
+  const card = method?.card;
+  return card ? { brand: card.brand, last4: card.last4, expMonth: card.exp_month, expYear: card.exp_year, wallet: card.wallet?.type || null } : null;
+}
+
+// Stripe's own secure page where the customer changes the card or billing details.
+// The portal needs a configuration; if the account has none yet, one is made with only
+// what the app offers there (card update, invoice history).
+export async function billingPortal({ customer, returnUrl, flow }, fetcher = fetch) {
+  const body = { customer, return_url: returnUrl, ...(flow === "card" ? { flow_data: { type: "payment_method_update" } } : {}) };
+  try {
+    return await call("POST", "/billing_portal/sessions", body, fetcher);
+  } catch (error) {
+    if (!(error instanceof StripeError) || !/configuration/i.test(error.stripeMessage)) throw error;
+    const config = await call("POST", "/billing_portal/configurations", {
+      business_profile: { headline: "InnovaBook Business billing" },
+      features: { payment_method_update: { enabled: "true" }, invoice_history: { enabled: "true" }, customer_update: { enabled: "true", allowed_updates: ["email", "address", "name"] } },
+    }, fetcher);
+    return call("POST", "/billing_portal/sessions", { ...body, configuration: config.id }, fetcher);
+  }
+}
+
 export const setCancelAtPeriodEnd = (id, cancel, fetcher = fetch) =>
   call("POST", `/subscriptions/${encodeURIComponent(id)}`, { cancel_at_period_end: cancel ? "true" : "false" }, fetcher);

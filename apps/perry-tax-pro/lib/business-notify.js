@@ -1,6 +1,6 @@
 import "server-only";
 import { getDocument } from "@/lib/firebase";
-import { sendPush } from "@/lib/push";
+import { notify } from "@/lib/inbox";
 import { serviceToken } from "@/lib/service-identity";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 import { sendConsentedSms } from "@/lib/sms-consent";
@@ -46,7 +46,7 @@ const pushText = (sms) => String(sms || "").replace(/\s*https?:\/\/\S+\s*$/, "")
 async function pushToClient(bookingId, note) {
   const token = await serviceToken().catch(() => null);
   const row = token ? await getDocument(`clientBookings/${bookingId}`, token).catch(() => null) : null;
-  if (row?.ownerUid) await sendPush(row.ownerUid, "client", note);
+  if (row?.ownerUid) await notify(row.ownerUid, "client", { kind: "appointment", ...note });
 }
 
 export async function notifyCustomer(kind, booking, profile, { manageUrl } = {}) {
@@ -66,7 +66,7 @@ export async function notifyCustomer(kind, booking, profile, { manageUrl } = {})
 export async function notifyOwner(event, booking, profile) {
   try {
     const message = ownerAlert(event, booking, profile, { site: SITE });
-    await sendPush(profile?.businessId || booking.businessId, "business", { title: message.subject, body: pushText(message.sms), link: "/m/business/appointments" });
+    await notify(profile?.businessId || booking.businessId, "business", { kind: "appointment", title: message.subject, body: pushText(message.sms), link: "/m/business/appointments" });
     return await both(profile, { email: profile?.email, phone: profile?.phone, message, audience: "owner" });
   } catch (error) {
     console.warn(JSON.stringify({ event: "business.notify.owner.failed", kind: event, error: String(error?.message || error).slice(0, 200) }));

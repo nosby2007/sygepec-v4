@@ -6,7 +6,7 @@ import Calendar from "@/components/mobile/Calendar";
 
 export const metadata = { title: "Appointments" };
 
-export default async function Page() {
+export default async function Page({ searchParams }) {
   const session = await getFirebaseSession();
   const mine = [["ownerUid", "EQUAL", session.uid], ["tenantId", "EQUAL", TAX_TENANT]];
   const [profile, bookings, staff, services, customers] = await Promise.all([
@@ -27,6 +27,7 @@ export default async function Page() {
       customers={customers.map(({ id, name, email, phone }) => ({ id, name, email: email || "", phone: phone || "" })).sort((a, b) => a.name.localeCompare(b.name))}
       today={zonedParts(new Date(), settings.timeZone).date}
       hasProfile={Boolean(profile)}
+      openRequests={(await searchParams)?.requests === "1"}
     />
   );
 }

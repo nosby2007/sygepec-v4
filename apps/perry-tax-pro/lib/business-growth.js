@@ -6,6 +6,7 @@ import {
 import { BusinessError, bookingSettingsOf, getOwnProfile, listOwnerBookings, listStaff, resolveBusiness, whenLabel } from "@/lib/business-booking";
 import { NOTE_KINDS, REMINDER_TEMPLATE, STAGE_KEYS, audience, customerInsights, normEmail, renderTemplate } from "@/lib/growth-shared";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
+import { notify } from "@/lib/inbox";
 import { toE164, twilioSmsConfigured } from "@/lib/twilio";
 import { sendConsentedSms, SmsConsentError } from "@/lib/sms-consent";
 import { cleanEmail, cleanText, safeId } from "@/lib/security";
@@ -256,6 +257,15 @@ export async function submitFeedback(token, input) {
     if (isConflict(error) || [400, 403, 409].includes(error.status)) throw new BusinessError("Feedback for this visit was already received. Thank you!", 409);
     throw error;
   }
+  // The owner sees the new review in the app's notification center.
+  const who = opened.request.customerFirstName || "A customer";
+  const what = opened.request.serviceName ? ` your ${opened.request.serviceName}` : "";
+  const quote = cleanText(input.comment, 120);
+  await notify(opened.request.businessId, "business", {
+    kind: "review", title: `New review ${"★".repeat(rating)}`,
+    body: `${who} rated${what} ${rating} out of 5.${quote ? ` "${quote}"` : ""}`,
+    link: "/portal/business/growth",
+  }, { id: `review_${token}` });
 }
 
 export async function updateFeedback(session, rawId, input) {

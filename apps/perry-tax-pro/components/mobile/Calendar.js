@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
+import Bell from "@/components/mobile/Bell";
 import Sheet from "@/components/mobile/Sheet";
 import { api, tap } from "@/components/mobile/native";
 import { initials } from "@/components/mobile/format";
@@ -21,12 +22,12 @@ const shortDate = (date, opts = { month: "short", day: "numeric" }) => new Date(
 
 // Day calendar with a week strip, like a paper appointment book: 15-minute lines, the
 // current time in red, bookings as blocks. Tap a block for details, + for a new booking.
-export default function Calendar({ bookings, timeZone, weekly, staff, services, customers, today, hasProfile }) {
+export default function Calendar({ bookings, timeZone, weekly, staff, services, customers, today, hasProfile, openRequests = false }) {
   const router = useRouter();
   const [day, setDay] = useState(today);
   const [open, setOpen] = useState(null);
   const [adding, setAdding] = useState(false);
-  const [requests, setRequests] = useState(false);
+  const [requests, setRequests] = useState(openRequests);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const datePicker = useRef(null);
 
@@ -73,10 +74,8 @@ export default function Calendar({ bookings, timeZone, weekly, staff, services, 
     <>
       <div className="m-cal-top">
         <div className="m-cal-bar">
-          <button type="button" className="m-icon-btn" aria-label={`Booking requests (${pending.length})`} onClick={() => setRequests(true)} style={{ position: "relative" }}>
-            <Icon name="bell" size={22} />
-            {pending.length > 0 && <span className="m-badge">{pending.length}</span>}
-          </button>
+          <Bell app="business" />
+
           <div className="m-cal-title">
             <button type="button" onClick={() => (datePicker.current?.showPicker ? datePicker.current.showPicker() : datePicker.current?.click())}>{label} <Icon name="down" size={20} /></button>
             <input ref={datePicker} type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="m-hidden-input" aria-label="Choose a day" />
@@ -122,7 +121,7 @@ export default function Calendar({ bookings, timeZone, weekly, staff, services, 
         </div>
       </div>
 
-      <button type="button" className="m-fab left" aria-label="Booking requests" onClick={() => setRequests(true)}><Icon name="clipboard" size={26} /></button>
+      <button type="button" className="m-fab left" aria-label={`Booking requests (${pending.length})`} onClick={() => setRequests(true)}><Icon name="clipboard" size={26} />{pending.length > 0 && <span className="m-badge">{pending.length}</span>}</button>
       <button type="button" className="m-fab" aria-label="New booking" onClick={() => { tap(); setAdding(true); }}><Icon name="plus" size={30} stroke={2} /></button>
 
       {open && <BookingSheet booking={open} timeZone={timeZone} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); router.refresh(); }} />}

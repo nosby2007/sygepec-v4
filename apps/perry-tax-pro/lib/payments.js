@@ -7,7 +7,7 @@ import {
 import { serviceToken } from "@/lib/service-identity";
 import {
   changeSubscriptionPlan, planProduct, createPaymentCheckout, createSubscriptionCheckout, getCheckoutSession, getSubscription,
-  setCancelAtPeriodEnd, stripeConfigured,
+  setCancelAtPeriodEnd, stripeConfigured, billingPortal, listInvoices, subscriptionCard,
 } from "@/lib/stripe";
 import { cleanText, safeId } from "@/lib/security";
 
@@ -233,6 +233,61 @@ export async function setSubscriptionCancel(session, cancel) {
   if (!billing?.subscriptionId) throw new PaymentError("There is no subscription to change.", 404);
   await setCancelAtPeriodEnd(billing.subscriptionId, cancel).catch(() => { throw new PaymentError("The subscription could not be changed. Please try again.", 502); });
   return syncBilling(session.uid, billing.subscriptionId);
+}
+
+// ---- Subscription & billing screens -------------------------------------------------------
+
+const iso = (seconds) => (seconds ? new Date(seconds * 1000).toISOString() : null);
+
+// One subscription invoice as the billing screens show it. Only Stripe-hosted links.
+export function invoiceView(inv) {
+  const line = inv.lines?.data?.[0];
+  const stripeUrl = (url) => (typeof url === "string" && /^https:\/\/(invoice|pay)\.stripe\.com\//.test(url) ? url : null);
+  return {
+    id: String(inv.id || ""),
+    number: inv.number || null,
+    status: inv.status, // draft | open | paid | uncollectible | void
+    amountDue: Number(inv.amount_due || 0),
+    amountPaid: Number(inv.amount_paid || 0),
+    total: Number(inv.total ?? inv.amount_due ?? 0),
+    tax: Number(inv.tax || 0),
+    created: iso(inv.created),
+    paidAt: iso(inv.status_transitions?.paid_at),
+    dueDate: iso(inv.due_date),
+    periodStart: iso(line?.period?.start || inv.period_start),
+    periodEnd: iso(line?.period?.end || inv.period_end),
+    description: line?.description || "InnovaBook Business subscription",
+    hostedUrl: stripeUrl(inv.hosted_invoice_url),
+    pdfUrl: inv.invoice_pdf && /^https:\/\//.test(inv.invoice_pdf) && /stripe\.com\//.test(inv.invoice_pdf) ? inv.invoice_pdf : null,
+  };
+}
+
+// Everything the Subscription & billing screens show for a business workspace.
+export async function billingOverview(session) {
+  businessOnly(session);
+  const billing = await getBilling(session.uid);
+  const plan = billing?.plan && BUSINESS_PLANS[billing.plan] ? { key: billing.plan, ...BUSINESS_PLANS[billing.plan] } : null;
+  if (!billing?.customerId || !stripeConfigured()) return { billing, plan, invoices: [], card: null };
+  const [list, card] = await Promise.all([
+    listInvoices(billing.customerId).catch(() => null),
+    subscriptionCard(billing.subscriptionId, billing.customerId).catch(() => null),
+  ]);
+  const invoices = (list?.data || []).filter((inv) => inv.status !== "draft").map(invoiceView);
+  return { billing, plan, invoices, card, invoicesFailed: list === null };
+}
+
+// Stripe's page to change the card on file (flow "card") or the billing details.
+export async function openBillingPortal(session, flow, app = null) {
+  businessOnly(session);
+  if (!stripeConfigured()) throw new PaymentError("Online payment is not available yet.", 409);
+  const billing = await getBilling(session.uid);
+  if (!billing?.customerId) throw new PaymentError("Choose a plan first: your card is added when you subscribe.", 404);
+  const returnUrl = `${SITE}${app ? appReturn(app, "billing") : "/m/business/billing"}`;
+  const portal = await billingPortal({ customer: billing.customerId, returnUrl, flow: flow === "card" ? "card" : null }).catch((error) => {
+    console.error("Billing portal failed", error.status || "", error.code || "", error.stripeMessage || error.message);
+    throw new PaymentError("The secure billing page could not be opened. Please try again.", 502);
+  });
+  return { url: portal.url };
 }
 
 // For screens: the charge as the client may see it.

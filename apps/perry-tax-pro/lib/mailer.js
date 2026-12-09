@@ -18,6 +18,13 @@ export function fromHeader(fromName, mailFrom = process.env.MAIL_FROM) {
   return `"${name}" <${address}>`;
 }
 
+// Marketing email must show its unsubscribe link in the HTML part too.
+export function withUnsubscribe(html, url) {
+  const safe = String(url).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const line = `<p style="text-align:center;font-size:12px;color:#6b7280;margin:16px 0 24px;font-family:Arial,sans-serif">Don't want these emails? <a href="${safe}" style="color:#6b7280">Unsubscribe</a></p>`;
+  return html.includes("</body>") ? html.replace("</body>", `${line}</body>`) : `${html}${line}`;
+}
+
 export async function sendEmail({ to, subject, text, html, unsubscribeUrl, oneClickUrl, replyTo, fromName }, fetcher = fetch) {
   if (!mailerConfigured()) throw new Error("Email sending is not configured");
   const response = await fetcher("https://api.resend.com/emails", {
@@ -28,7 +35,7 @@ export async function sendEmail({ to, subject, text, html, unsubscribeUrl, oneCl
       to: [to],
       subject: String(subject).replace(/[\r\n]+/g, " ").slice(0, 200),
       text: unsubscribeUrl ? `${text}\n\n—\nUnsubscribe: ${unsubscribeUrl}` : text,
-      ...(html ? { html } : {}),
+      ...(html ? { html: unsubscribeUrl ? withUnsubscribe(html, unsubscribeUrl) : html } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(oneClickUrl ? { headers: { "List-Unsubscribe": `<${oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
     }),

@@ -3,6 +3,13 @@
 // server-only modules. Messages never carry prices or notes, only what a reminder
 // card would show, because email and text are not private channels.
 import { formatInZone, zoneLabel } from "@/lib/timezone";
+import { mediaUrl } from "@/lib/business-display";
+
+const durationLabel = (minutes) => {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" ");
+};
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -44,28 +51,65 @@ export function signature(profile) {
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const safeHref = (url) => (/^https:\/\//.test(String(url || "")) || /^http:\/\/localhost/.test(String(url || "")) ? esc(url) : "");
 
-// The HTML version of a customer email: a simple card that email apps render the same way
-// (tables and inline styles only), signed by the business. The plain text stays alongside.
-export function emailHtml({ business, heading, greeting, line, details = [], button = null, note = "", profile }) {
+// Google Calendar "add event" link for a booking (UTC times).
+export function calendarUrl({ title, startMs, endMs, location = "", details = "" }) {
+  const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${stamp(startMs)}/${stamp(endMs)}`, ...(location ? { location } : {}), ...(details ? { details } : {}) });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+const initialsOf = (name) => String(name || "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "•";
+
+// The HTML version of an email: a branded card that email apps render the same way
+// (tables and inline styles only). The plain text stays alongside.
+//   business  the name in the header; logoUrl its logo (absolute https), else initials
+//   when      { day, time } shown large under the title, like an appointment card
+//   details   [label, value] rows; button / secondary  { label, url }
+//   footer    "business" (signed by the salon, with phone and address) or "platform"
+//   pageUrl   the business's public page, offered in the closing band
+export function emailHtml({ business, logoUrl = "", heading, greeting, line, when = null, details = [], button = null, secondary = null, note = "", profile, footer = "business", pageUrl = "", brand = "InnovaBook", tagline = "Booking, payments and books for local businesses." }) {
   const href = button ? safeHref(button.url) : "";
+  const href2 = secondary ? safeHref(secondary.url) : "";
+  const logo = safeHref(logoUrl);
+  const badge = logo
+    ? `<img src="${logo}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #ffffff">`
+    : `<div style="width:56px;height:56px;line-height:56px;border-radius:50%;background:#1e63d6;color:#ffffff;font-size:20px;font-weight:800;text-align:center;border:3px solid #ffffff">${esc(initialsOf(business))}</div>`;
   const rows = details.map(([label, value]) =>
-    `<tr><td style="padding:6px 0;color:#6b7280;font-size:14px;width:84px;vertical-align:top">${esc(label)}</td><td style="padding:6px 0;color:#111827;font-size:14px;font-weight:600">${esc(value)}</td></tr>`).join("");
-  const phone = profile?.phone ? `<a href="tel:${esc(String(profile.phone).replace(/[^\d+]/g, ""))}" style="color:#4b5563;text-decoration:none">${esc(profile.phone)}</a>` : "";
-  const footer = [phone, esc(fullAddress(profile))].filter(Boolean).join(" &middot; ");
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(heading)}</title></head>
-<body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
-<tr><td style="background:#0f1e33;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:700">${esc(business || "Your appointment")}</td></tr>
-<tr><td style="padding:28px">
-<h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#111827">${esc(heading)}</h1>
-<p style="margin:0 0 6px;font-size:15px;color:#374151">${esc(greeting)}</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#374151">${esc(line)}</p>
-${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:10px 16px;margin:0 0 22px">${rows}</table>` : ""}
-${href ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td style="border-radius:999px;background:#1e63d6"><a href="${href}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">${esc(button.label)}</a></td></tr></table>` : ""}
-${note ? `<p style="margin:0;font-size:13px;color:#6b7280">${esc(note)}</p>` : ""}
+    `<tr><td style="padding:9px 0;color:#6b7280;font-size:14px;width:92px;vertical-align:top;border-bottom:1px solid #eef0f3">${esc(label)}</td><td style="padding:9px 0;color:#111827;font-size:15px;font-weight:600;border-bottom:1px solid #eef0f3">${esc(value)}</td></tr>`).join("");
+  const phone = profile?.phone ? `<a href="tel:${esc(String(profile.phone).replace(/[^\d+]/g, ""))}" style="color:#1e63d6;text-decoration:none;font-weight:600">${esc(profile.phone)}</a>` : "";
+  const address = fullAddress(profile);
+  const map = address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(address)}" style="color:#4b5563;text-decoration:underline">${esc(address)}</a>` : "";
+  const contact = [phone, map].filter(Boolean).join("<br>");
+  const page = safeHref(pageUrl);
+  const signed = footer === "business"
+    ? `<b style="color:#111827;font-size:15px">${esc(business)}</b>${contact ? `<br>${contact}` : ""}`
+    : `<b style="color:#111827;font-size:15px">${esc(brand)}</b><br>${esc(tagline)}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(heading)}</title></head>
+<body style="margin:0;padding:0;background:#eef1f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(line)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 2px 12px rgba(15,30,51,0.08)">
+<tr><td style="background:#0f1e33;background-image:linear-gradient(135deg,#0f1e33,#1e3a66);padding:26px 28px 34px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle">${badge}</td><td style="vertical-align:middle;padding-left:14px;color:#ffffff;font-size:19px;font-weight:700;line-height:1.25">${esc(business || "Your appointment")}</td></tr></table>
 </td></tr>
-<tr><td style="padding:18px 28px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.5;color:#4b5563"><b style="color:#111827">${esc(business)}</b>${footer ? `<br>${footer}` : ""}</td></tr>
+<tr><td style="padding:0 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:-18px;background:#ffffff;border-radius:14px;border:1px solid #e5e7eb"><tr><td style="padding:22px 22px 6px">
+<h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#0f1e33">${esc(heading)}</h1>
+${when ? `<p style="margin:0 0 14px;font-size:17px;font-weight:700;color:#1e63d6">${esc(when.day)}<br><span style="color:#111827">${esc(when.time)}</span></p>` : ""}
+</td></tr></table></td></tr>
+<tr><td style="padding:18px 28px 6px">
+<p style="margin:0 0 6px;font-size:15px;color:#374151">${esc(greeting)}</p>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#374151">${esc(line)}</p>
+${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px">${rows}</table>` : ""}
+${href ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px"><tr><td align="center" style="border-radius:12px;background:#1e63d6"><a href="${href}" style="display:block;padding:15px 20px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">${esc(button.label)}</a></td></tr></table>` : ""}
+${href2 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px"><tr><td align="center" style="border-radius:12px;border:1.5px solid #c9d2df"><a href="${href2}" style="display:block;padding:13px 20px;font-size:15px;font-weight:700;color:#0f1e33;text-decoration:none;border-radius:12px">${esc(secondary.label)}</a></td></tr></table>` : ""}
+${note ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.5;color:#6b7280">${esc(note)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:20px 28px 24px;font-size:14px;line-height:1.6;color:#4b5563">${signed}</td></tr>
+<tr><td style="background:#0f1e33;padding:20px 28px;text-align:center;color:#c9d2df;font-size:13px;line-height:1.6">
+${page ? `<b style="color:#ffffff;font-size:15px">Book again in seconds</b><br>See services, prices and open times any day.<br>
+<a href="${page}" style="display:inline-block;margin-top:10px;padding:9px 18px;border-radius:999px;background:#ffffff;color:#0f1e33;font-weight:700;text-decoration:none">Visit ${esc(business || "our page")}</a>
+<div style="margin-top:14px;color:#8fa0b8;font-size:12px">` : `<div style="color:#8fa0b8;font-size:12px">`}Sent with ${esc(brand)}${footer === "business" && business ? ` on behalf of ${esc(business)}` : ""}.</div>
+</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -118,15 +162,28 @@ export function customerMessage(kind, booking, profile, { manageUrl = "", site =
     }[kind],
     greeting: `Hi ${firstName(booking.customerName)},`,
     line: v.line,
+    logoUrl: profile?.logoPath ? abs(site, mediaUrl(profile.logoPath)) : "",
+    when: { day, time },
     details: [
       ["Service", service],
-      ["When", `${day} at ${time}`],
+      ...(booking.durationMinutes ? [["Duration", durationLabel(booking.durationMinutes)]] : []),
       ...(booking.staffName ? [["With", booking.staffName]] : []),
       ...(fullAddress(profile) ? [["Where", fullAddress(profile)]] : []),
+      ["Status", kind === "CANCELLED" ? "Cancelled" : booking.status === "REQUESTED" && kind === "NEW" ? "Waiting for confirmation" : "Confirmed"],
     ],
     button: showChange && manage ? { label: "View, change or cancel", url: manage } : rebook ? { label: "Book a new time", url: rebook } : null,
+    // A confirmed time can go straight into the customer's calendar.
+    secondary: showChange && booking.status !== "REQUESTED" && kind !== "SOON" ? {
+      label: "Add to calendar",
+      url: calendarUrl({
+        title: `${service} at ${profile?.name || "my appointment"}`, startMs: booking.startMs,
+        endMs: booking.endMs || booking.startMs + (booking.durationMinutes || 60) * 60_000,
+        location: fullAddress(profile), details: manage ? `Change or cancel: ${manage}` : "",
+      }),
+    } : null,
     note: showChange && !manage && profile?.phone ? `Need to change it? Call ${profile.phone}.` : showChange && manage ? "This link is personal to you. Please don't share it." : "",
     profile,
+    pageUrl: kind === "CANCELLED" ? "" : page,
   });
   return { subject: v.subject, text, sms, html };
 }
@@ -154,7 +211,29 @@ export function ownerAlert(event, booking, profile, { site = SITE_DEFAULT } = {}
     `Open your bookings: ${link}`,
   ].join("\n");
   const sms = `${head}: ${booking.serviceName}, ${when}, ${who}. ${link}`;
-  return { subject: `${head}: ${booking.serviceName}, ${when}`, text, sms };
+  const html = emailHtml({
+    business: profile?.name || "Your business",
+    logoUrl: profile?.logoPath ? abs(site, mediaUrl(profile.logoPath)) : "",
+    heading: head,
+    when: { day: dayLabel(booking.startMs, zone), time: timeLabel(booking.startMs, zone) },
+    greeting: "Hi,",
+    line: event === "NEW"
+      ? booking.status === "CONFIRMED" ? `${who} booked ${booking.serviceName} online. It is already on your calendar.` : `${who} asked for ${booking.serviceName}. Confirm or decline it from your bookings.`
+      : event === "CANCELLED" ? `${who} cancelled ${booking.serviceName}. The time is free again for other clients.` : `${who} moved ${booking.serviceName} to the time below.`,
+    details: [
+      ["Service", booking.serviceName],
+      ...(booking.staffName ? [["With", booking.staffName]] : []),
+      ["Customer", who],
+      ...(booking.customerPhone ? [["Phone", booking.customerPhone]] : []),
+      ...(booking.customerEmail ? [["Email", booking.customerEmail]] : []),
+      ...(booking.notes && event === "NEW" ? [["Notes", booking.notes]] : []),
+      ...(event === "CANCELLED" && booking.cancelReason ? [["Reason", booking.cancelReason]] : []),
+    ],
+    button: { label: booking.status === "REQUESTED" && event === "NEW" ? "Confirm or decline" : "Open your bookings", url: link },
+    note: "You get these alerts at your business email. Turn on notifications in the InnovaBook Business app to get them on your phone.",
+    profile, footer: "platform",
+  });
+  return { subject: `${head}: ${booking.serviceName}, ${when}`, text, sms, html };
 }
 
 export function feedbackMessage(booking, profile, url) {
@@ -166,7 +245,14 @@ export function feedbackMessage(booking, profile, url) {
     "",
     signature(profile),
   ].join("\n");
-  return { subject: `How was your ${booking.serviceName}?`, text };
+  const html = emailHtml({
+    business: profile?.name || "", logoUrl: profile?.logoPath ? abs(SITE_DEFAULT, mediaUrl(profile.logoPath)) : "",
+    heading: "How was your visit?", greeting: `Hi ${firstName(booking.customerName)},`,
+    line: `Thank you for visiting ${profile?.name || "us"}! How was your ${booking.serviceName}? It takes 30 seconds and helps us a lot.`,
+    button: { label: "Rate your visit ★★★★★", url }, profile,
+    pageUrl: profile?.slug ? abs(SITE_DEFAULT, `/business/${profile.slug}`) : "",
+  });
+  return { subject: `How was your ${booking.serviceName}?`, text, html };
 }
 
 export function rebookMessage(customer, profile, { lastService, site = SITE_DEFAULT } = {}) {
@@ -179,7 +265,13 @@ export function rebookMessage(customer, profile, { lastService, site = SITE_DEFA
     "",
     signature(profile),
   ].join("\n");
-  return { subject: `Time for your next appointment at ${profile?.name || "our salon"}?`, text };
+  const html = emailHtml({
+    business: profile?.name || "", logoUrl: profile?.logoPath ? abs(site, mediaUrl(profile.logoPath)) : "",
+    heading: "Time for your next visit?", greeting: `Hi ${firstName(customer.name)},`,
+    line: `It has been a few weeks since your ${lastService || "last visit"} at ${profile?.name || "our salon"}. Ready for a fresh look? Pick a time that suits you.`,
+    button: book ? { label: "Book my next appointment", url: book } : null, profile,
+  });
+  return { subject: `Time for your next appointment at ${profile?.name || "our salon"}?`, text, html };
 }
 
 // Pure selectors used by the scheduled job (rows are raw bizBookings documents).

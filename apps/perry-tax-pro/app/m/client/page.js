@@ -8,6 +8,7 @@ import { nextClientBooking } from "@/lib/client-bookings";
 import { listFavorites } from "@/lib/client-favorites";
 import { formatInZone } from "@/lib/timezone";
 import Icon from "@/components/Icon";
+import Bell from "@/components/mobile/Bell";
 import { initials } from "@/components/mobile/format";
 
 export const metadata = { title: "Explore" };
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }) {
           <p className="m-hello">{session ? `Hi ${session.name.split(" ")[0]}` : "Welcome to InnovaBook"}</p>
           <h1>Book local</h1>
         </div>
-        {!session && <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
+        {session ? <Bell app="client" /> : <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
       </div>
       <form role="search" className="m-search"><Icon name="search" size={20} /><input type="search" name="q" defaultValue={q} placeholder="Service, business or city" aria-label="Search businesses" /></form>
 
