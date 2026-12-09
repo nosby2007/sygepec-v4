@@ -343,3 +343,8 @@ textarea.m-input { height: auto; padding: 12px 14px; resize: vertical; }
 .m-paycard { background: linear-gradient(135deg, #0f1e33, #1e3a66); color: #fff; border-radius: 18px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 10px 24px rgba(11, 31, 58, 0.25); }
 .m-paycard b { font-size: 22px; letter-spacing: 0.08em; font-weight: 600; }
 .m-paycard small { opacity: 0.8; font-size: 14px; }
+/* Optional deposit: pay now or at the visit */
+.m-pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.m-pay-choice button { text-align: left; border: 1.5px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; color: var(--text); font: inherit; }
+.m-pay-choice button[aria-checked="true"] { border-color: var(--teal-2); background: color-mix(in srgb, var(--teal-2) 10%, var(--surface)); }
+.m-pay-choice span { font-size: 12.5px; color: var(--muted); }

@@ -15,9 +15,13 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
   const [f, setF] = useState({ name: "", email: "", phone: "", notes: "", company: "", smsConsent: false });
   const [startedAt] = useState(() => Date.now());
   const [state, setState] = useState({});
+  const [payNow, setPayNow] = useState(true);
   const set = (key) => (e) => setF({ ...f, [key]: e.target.value });
   const service = services.find((s) => s.id === serviceId);
   const team = staff.filter((p) => !p.serviceIds.length || p.serviceIds.includes(serviceId));
+  const deposit = availability?.depositCents || 0;
+  const optional = deposit > 0 && !availability?.depositRequired;
+  const paying = deposit > 0 && (!optional || payNow);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,7 +46,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
     const res = await fetch(`/api/public/business/${slug}/bookings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, serviceId, staffId: staffId || null, start: slot.start, startedAt }),
+      body: JSON.stringify({ ...f, serviceId, staffId: staffId || null, start: slot.start, startedAt, payDeposit: paying }),
     });
     const body = await res.json().catch(() => ({}));
     // A deposit: the time is held while the guest pays; the booking link comes by email.
@@ -126,8 +130,14 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
             <div><span>When</span><b>{slot ? `${formatInZone(slot.start, availability.timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${availability.zoneLabel}` : "Pick a time"}</b></div>
           </div>
           {state.error && <div className="alert alert-error mt-sm"><Icon name="alert" size={16} />{state.error}</div>}
-          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : availability?.depositCents ? `Book and pay ${money(availability.depositCents)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-            {availability?.depositCents > 0 && <p className="small muted" style={{ marginTop: 8 }}>{business.name} asks a {money(availability.depositCents)} deposit to hold your time. You pay it next, on a secure page (card, Apple Pay, Google Pay or Cash App Pay). It counts toward the price.</p>}
+          {optional && (
+            <div className="choice-grid mt-sm" role="radiogroup" aria-label="How do you want to pay?">
+              <button type="button" role="radio" aria-checked={payNow} className={`choice ${payNow ? "active" : ""}`} onClick={() => setPayNow(true)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><b>Pay {money(deposit)} now</b><span className="small muted">Your time is guaranteed</span></button>
+              <button type="button" role="radio" aria-checked={!payNow} className={`choice ${!payNow ? "active" : ""}`} onClick={() => setPayNow(false)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><b>Pay at the visit</b><span className="small muted">Nothing to pay today</span></button>
+            </div>
+          )}
+          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : paying ? `Book and pay ${money(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+          {paying && <p className="small muted" style={{ marginTop: 8 }}>{optional ? `You pay ${money(deposit)} next` : `${business.name} asks a ${money(deposit)} deposit to hold your time. You pay it next`}, on a secure page (card, Apple Pay, Google Pay or Cash App Pay). It counts toward the price.</p>}
           <div className="secure-note" style={{ justifyContent: "center" }}><Icon name="shield" size={14} /> Payment, if any, is handled by the business</div>
         </div>
       </aside>

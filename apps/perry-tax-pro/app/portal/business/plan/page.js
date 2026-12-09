@@ -52,7 +52,7 @@ export default async function Page({ searchParams }) {
             <PayoutCard payout={payout ? { stripeAccountId: payout.stripeAccountId, chargesEnabled: payout.chargesEnabled, payoutsEnabled: payout.payoutsEnabled, detailsSubmitted: payout.detailsSubmitted, requirementsDue: payout.requirementsDue || 0 } : null} />
             {reserve && <ReserveCard reserve={{ ...reserve, serviceRates: payout?.serviceRates || {} }} />}
           </div>
-          <div style={{ marginBottom: 16 }}><DepositCard percent={payout?.depositPercent || 0} ready={Boolean(payout?.chargesEnabled)} /></div>
+          <div style={{ marginBottom: 16 }}><DepositCard percent={payout?.depositPercent || 0} required={payout?.depositRequired === true} ready={Boolean(payout?.chargesEnabled)} /></div>
           {fees.filter((f) => f.due).map((f) => <div key={f.refId} style={{ marginBottom: 16 }}><PayCard charge={f} notice={notice} /></div>)}
           <PlanPicker
             plans={Object.entries(BUSINESS_PLANS).map(([key, p]) => ({ key, name: p.name, price: money(p.cents), highlights: PLAN_HIGHLIGHTS[key], suggested: locked?.plan === key }))}

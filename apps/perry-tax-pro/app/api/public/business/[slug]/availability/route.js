@@ -34,6 +34,7 @@ export async function GET(req, { params }) {
       zoneLabel: zoneLabel(settings.timeZone),
       minutes: service.durationMinutes,
       depositCents: deposit?.cents || 0,
+      depositRequired: Boolean(deposit?.required),
       days: result.map((d) => ({ date: d.date, slots: d.slots.map(({ start, time }) => ({ start, time })) })),
     }, { headers });
   } catch {

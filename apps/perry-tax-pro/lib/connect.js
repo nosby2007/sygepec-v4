@@ -153,13 +153,16 @@ export async function setTaxRates(session, input) {
 }
 
 // Part of the price clients pay when they book online: 0 (none) or 10–100 percent.
-export async function setDeposit(session, value) {
+// required: every online booking pays it; otherwise (the default) the client may choose
+// to pay everything at the visit, so the deposit never turns a client away.
+export async function setDeposit(session, value, required) {
   owner(session);
   const { depositPercentOf } = await import("@/lib/deposits");
   const depositPercent = depositPercentOf(value);
   const current = (await getPayout(session.uid)) || { defaultPercent: DEFAULT_SET_ASIDE_PERCENT, serviceRates: {} };
-  await savePayout(session.uid, { ...strip(current), depositPercent });
-  return { depositPercent };
+  const depositRequired = required === undefined ? current.depositRequired === true : required === true;
+  await savePayout(session.uid, { ...strip(current), depositPercent, depositRequired });
+  return { depositPercent, depositRequired };
 }
 
 export async function setServiceRate(session, rawServiceId, value) {

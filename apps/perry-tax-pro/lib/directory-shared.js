@@ -89,11 +89,43 @@ export function searchEntries(entries, { q = "", city = "", category = "" } = {}
   });
 }
 
-// Businesses that take bookings come first, then claimed profiles, then listings the
-// admin added; alphabetical inside each group. No paid placement, no invented ranking.
-export function rankEntries(entries) {
-  const weight = (e) => (e.publicBooking ? 0 : e.claimed ? 1 : 2);
-  return [...entries].sort((a, b) => weight(a) - weight(b) || a.name.localeCompare(b.name));
+// The directory order: a merit score out of 100 from facts we hold, never from payment
+// (featured is a labelled row of its own, see withBadges).
+//   signals[e.key] = { reviews, rating, bookings90 } from lib/directory.js
+//   reviews   up to 40: the average pulled toward 4.0 until there are enough reviews
+//             (a single 5★ can't beat thirty 4.8★), plus a little for volume
+//   bookings  up to 25: visits booked in the last 90 days, on a log scale
+//   booking   15 when the business takes bookings online, 5 for a claimed page
+//   profile   up to 10: logo, cover photo, a tagline
+//   new       up to 10 in the first 30 days, fading, so new businesses get seen
+// Ties are alphabetical. Listings the admin added (unclaimed) score on facts only and
+// stay below working businesses with the same facts.
+const PRIOR_RATING = 4;
+const PRIOR_WEIGHT = 5;
+export function entryScore(e, s = {}, nowMs = Date.now()) {
+  const n = Math.max(0, Number(s.reviews) || 0);
+  const avg = Number(s.rating) || 0;
+  const rated = n ? (avg * n + PRIOR_RATING * PRIOR_WEIGHT) / (n + PRIOR_WEIGHT) : 0;
+  const reviews = n ? ((rated - 1) / 4) * 30 + Math.min(10, Math.log2(1 + n) * 2.5) : 0;
+  const bookings = Math.min(25, Math.log2(1 + Math.max(0, Number(s.bookings90) || 0)) * 5);
+  const online = e.publicBooking ? 15 : e.claimed ? 5 : 0;
+  const profile = (e.logoPath ? 4 : 0) + (e.coverPath ? 4 : 0) + (e.tagline ? 2 : 0);
+  const age = (nowMs - Date.parse(e.createdAt || "")) / 86_400_000;
+  const fresh = Number.isFinite(age) && age >= 0 && age < 30 ? 10 * (1 - age / 30) : 0;
+  return Math.round((reviews + bookings + online + profile + fresh) * 10) / 10;
+}
+
+export function rankEntries(entries, signals = {}, nowMs = Date.now()) {
+  const scored = entries.map((e) => ({ ...e, score: entryScore(e, signals[e.key], nowMs) }));
+  return scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+
+// A search that names a type of business ("braids") lists that type first, each part in
+// rank order, then the other matches.
+export function orderForQuery(entries, q) {
+  const cat = categoryForQuery(q);
+  if (!cat) return entries;
+  return [...entries.filter((e) => e.category === cat), ...entries.filter((e) => e.category !== cat)];
 }
 
 // Cities and categories that actually have entries, with counts, for navigation and the
@@ -204,6 +236,7 @@ export function profileEntry(p) {
     citySlug: citySlug(p.city, p.state),
     href: `/business/${p.slug}`,
     logoPath: p.logoPath || null,
+    coverPath: p.coverPath || null,
     publicBooking: p.publicBooking === true,
     claimed: true,
     key: promoKey("business", p.businessId),

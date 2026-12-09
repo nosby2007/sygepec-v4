@@ -46,8 +46,42 @@ export async function publicListing(slug) {
 // Everything the public pages show: business workspaces and admin listings in one ranked list.
 // Each entry carries its badges (featured, verified, new); featured never changes the order.
 export async function directoryEntries() {
-  const [profiles, listings, promotions] = await Promise.all([publishedBusinesses(), publicListings(), promotionsMap()]);
-  return withBadges(rankEntries(mergeEntries(profiles, listings)), promotions);
+  const [profiles, listings, promotions, signals] = await Promise.all([publishedBusinesses(), publicListings(), promotionsMap(), rankingSignals()]);
+  return withBadges(rankEntries(mergeEntries(profiles, listings), signals), promotions);
+}
+
+// What the ranking reads, per business: star ratings (all of them, as numbers only: no
+// review text leaves the business) and visits booked in the last 90 days. Server identity;
+// kept 10 minutes in memory so the public pages stay fast.
+const SIGNALS_TTL = 10 * 60_000;
+let signalsCache = { at: 0, value: {} };
+export async function rankingSignals(nowMs = Date.now()) {
+  if (nowMs - signalsCache.at < SIGNALS_TTL) return signalsCache.value;
+  const token = await serviceToken().catch(() => null);
+  if (!token) return {};
+  const since = new Date(nowMs - 90 * 86_400_000).toISOString();
+  const [feedback, bookings] = await Promise.all([
+    queryCollection("bizFeedback", token, { filters: [["tenantId", "EQUAL", TAX_TENANT]], limit: 10000 }).catch(() => []),
+    queryCollection("bizBookings", token, { filters: [["createdAt", "GREATER_THAN_OR_EQUAL", since]], limit: 10000 }).catch(() => []),
+  ]);
+  const out = {};
+  const at = (businessId) => (out[`b_${businessId}`] ||= { reviews: 0, rating: 0, bookings90: 0, sum: 0 });
+  for (const f of feedback) {
+    if (!f.businessId || !Number.isInteger(f.rating)) continue;
+    const s = at(f.businessId);
+    s.reviews += 1;
+    s.sum += f.rating;
+  }
+  for (const b of bookings) {
+    if (b.tenantId !== TAX_TENANT || !b.businessId || b.status === "CANCELLED") continue;
+    at(b.businessId).bookings90 += 1;
+  }
+  for (const s of Object.values(out)) {
+    s.rating = s.reviews ? s.sum / s.reviews : 0;
+    delete s.sum;
+  }
+  signalsCache = { at: nowMs, value: out };
+  return out;
 }
 
 // dirPromotions is server-only (lib/directory-promo.js); read with the server identity.

@@ -16,7 +16,7 @@ import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
-import { depositPlan, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
+import { depositPlan, depositSkipped, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
 // Business booking. A business is identified by its owner's uid (businessId), which is
 // also the `ownerUid` already stored on existing business records, so nothing migrates.
@@ -474,7 +474,10 @@ export async function createPublicBooking(slug, input, { ip = "unknown", app = n
   if (input.smsConsent === true && booking.customerPhone) await setSmsConsent(booking.customerPhone, `biz_${profile.businessId}`, true, { source: "public-booking" }).catch(() => null);
   // With a deposit the client pays now, and both sides hear about the booking once it is
   // paid (lib/deposits.js). If Stripe can't open the page, the booking stands without one.
-  const pay = deposit
+  // An optional deposit is paid only if the client chose to (input.payDeposit).
+  const payNow = Boolean(deposit) && (deposit.required || input.payDeposit !== false);
+  if (deposit && !payNow) await depositSkipped({ bookingId: id, booking, plan: deposit }).catch(() => null);
+  const pay = payNow
     ? await startDeposit({ bookingId: id, booking, profile, plan: deposit, manageUrl, app }).catch((error) => {
       console.error("Deposit page failed", error.status || "", error.code || "", error.stripeMessage || error.message);
       return null;
