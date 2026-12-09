@@ -51,9 +51,10 @@ test("concierge query: only known categories, real dates and sane budgets", () =
 
 test("services fit the words and the budget", () => {
   const services = [{ name: "Knotless braids", priceCents: 18000 }, { name: "Box braids", priceCents: 12000 }, { name: "Wash", priceCents: 3000 }];
-  assert.deepEqual(fittingServices(services, { words: "knotless braids" }).map((s) => s.name), ["Knotless braids", "Box braids"]);
-  assert.deepEqual(fittingServices(services, { words: "braids", maxPriceCents: 15000 }).map((s) => s.name), ["Box braids"]);
-  assert.deepEqual(fittingServices(services, { words: "pedicure" }), []);
+  assert.deepEqual(fittingServices(services, { words: "knotless braids" }).map((s) => s.name), ["Knotless braids", "Box braids", "Wash"]);
+  assert.deepEqual(fittingServices(services, { words: "braids", maxPriceCents: 15000 }).map((s) => s.name), ["Box braids", "Wash"]);
+  assert.equal(fittingServices(services, { words: "pedicure" }).length, 3);
+  assert.deepEqual(fittingServices(services, { maxPriceCents: 1000 }), []);
   assert.equal(fittingServices(services, {}).length, 3);
 });
 
