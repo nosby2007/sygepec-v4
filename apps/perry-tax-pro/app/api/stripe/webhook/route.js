@@ -4,6 +4,9 @@ import { TAX_TENANT } from "@/lib/firebase";
 import { refundSeenInStripe } from "@/lib/admin-refunds";
 import { PaymentError, confirmCheckout, syncBilling } from "@/lib/payments";
 import { getSubscription } from "@/lib/stripe";
+import { notify } from "@/lib/inbox";
+import { money } from "@/lib/billing";
+import { planName } from "@/lib/plans";
 import { verifyStripeSignature, webhookSecrets } from "@/lib/stripe-signature";
 
 // Stripe events, so a payment or plan change is recorded even when the customer never
@@ -23,7 +26,26 @@ async function subscriptionChanged(subscriptionId, event) {
   if (sub.metadata?.tenantId !== TAX_TENANT || !sub.metadata?.clientId) return "ignored";
   const record = await syncBilling(sub.metadata.clientId, sub.id);
   await audit(null, "SUBSCRIPTION_CHANGED", { target: `taxBilling/${sub.metadata.clientId}`, details: { event: event.type, plan: record?.plan || "", status: record?.status || "" } });
+  const note = billingNotice(event, record);
+  // The event id keeps a retried webhook from adding the same notice twice.
+  if (note) await notify(sub.metadata.clientId, "business", note, { id: `evt_${event.id}` });
   return "synced";
+}
+
+// What the owner sees in the app's notification center for a plan event.
+function billingNotice(event, record) {
+  const object = event.data?.object || {};
+  const plan = record?.plan ? `InnovaBook ${planName(record.plan)}` : "InnovaBook";
+  switch (event.type) {
+    case "invoice.paid":
+      return object.amount_paid > 0 ? { kind: "billing", title: "Payment received", body: `${money(object.amount_paid)} for your ${plan} plan. Thank you!`, link: "/m/business/billing/history" } : null;
+    case "invoice.payment_failed":
+      return { kind: "billing", title: "Your plan payment failed", body: `We could not charge ${money(object.amount_due)} for your ${plan} plan. Update your card to keep your plan.`, link: "/m/business/billing/payment" };
+    case "customer.subscription.deleted":
+      return { kind: "billing", title: "Your plan has ended", body: `Your ${plan} plan was cancelled. Your books stay available to view and export.`, link: "/m/business/billing/subscription" };
+    default:
+      return null;
+  }
 }
 
 async function handle(event) {

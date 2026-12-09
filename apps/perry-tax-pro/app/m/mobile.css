@@ -292,3 +292,54 @@ textarea.m-input { height: auto; padding: 12px 14px; resize: vertical; }
 .m-field small.m-sub { display: block; margin-top: 6px; font-size: 13px; }
 .m-auth-alt { text-align: center; color: var(--muted); margin: 22px 0 14px; }
 .m-auth-alt a { color: var(--teal-2); font-weight: 700; }
+
+/* Notification center (bell, list) */
+.m-bell { position: relative; text-decoration: none; }
+.m-filters { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 6px; padding-bottom: 4px; }
+.m-filters .m-chip { min-width: 0; flex: none; padding: 8px 14px; }
+.m-notice { align-items: flex-start; }
+.m-notice.unread { background: #f3f8ff; }
+.m-notice .m-row-text b { font-size: 16px; }
+.m-notice-body { white-space: normal; line-height: 1.4; }
+.m-notice-time { display: block; color: var(--faint); font-size: 12px; margin-top: 4px; }
+.m-notice-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-3); color: var(--text); }
+.m-notice-icon.k-appointment { background: #e6f0fd; color: #1e63d6; }
+.m-notice-icon.k-review { background: #fff4e0; color: #c26a00; }
+.m-notice-icon.k-billing { background: #e3f7ef; color: #0d6b44; }
+.m-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #1e63d6; margin-top: 6px; }
+.m-fab .m-badge { top: -2px; right: -2px; }
+
+/* Share profile */
+.m-share { text-align: center; }
+.m-share h3 { margin-bottom: 14px; }
+.m-share-link { display: block; width: 100%; border: 0; border-radius: 14px; background: #e3f7ef; color: var(--text); font: inherit; font-size: 18px; font-weight: 700; padding: 16px; word-break: break-all; margin-bottom: 14px; }
+.m-share .m-row { justify-content: space-between; padding: 16px 4px; }
+.m-share .m-row .m-row-text b { font-size: 17px; }
+.m-qr.big svg { width: 260px; height: 260px; }
+.m-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--m-tabbar) + var(--m-safe-bottom) + 20px); background: var(--m-ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; z-index: 60; box-shadow: 0 8px 20px rgba(11, 31, 58, 0.25); }
+
+/* Subscription & billing */
+.m-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.m-pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.m-pill.ok { color: #0d8a57; }
+.m-pill.warn { color: #c26a00; }
+.m-pill.bad { color: #b42318; }
+.m-pill.info { color: #1e63d6; }
+.m-plan-price { color: var(--text) !important; margin: 6px 0 4px !important; }
+.m-plan-price b { font-size: 26px; }
+.m-plan-mine { border: 2px solid var(--m-ink); }
+.m-ticks { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+.m-ticks li { display: flex; gap: 8px; align-items: flex-start; }
+.m-ticks svg { flex: none; color: #0d8a57; margin-top: 2px; }
+.m-seg a { display: grid; place-items: center; height: 42px; border-radius: 11px; font-size: 15px; color: var(--muted); text-decoration: none; text-align: center; }
+.m-seg a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(10, 22, 40, 0.12); }
+.m-invoice { padding: 14px 16px; }
+.m-invoice + .m-invoice { border-top: 1px solid var(--border); }
+.m-invoice b { display: block; font-size: 18px; }
+.m-invoice small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.m-invoice p { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+.m-invoice-links { display: flex; gap: 18px; margin-top: 10px; }
+.m-invoice-links a { display: inline-flex; align-items: center; gap: 6px; color: #1e63d6; font-weight: 600; font-size: 15px; text-decoration: none; }
+.m-paycard { background: linear-gradient(135deg, #0f1e33, #1e3a66); color: #fff; border-radius: 18px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 10px 24px rgba(11, 31, 58, 0.25); }
+.m-paycard b { font-size: 22px; letter-spacing: 0.08em; font-weight: 600; }
+.m-paycard small { opacity: 0.8; font-size: 14px; }

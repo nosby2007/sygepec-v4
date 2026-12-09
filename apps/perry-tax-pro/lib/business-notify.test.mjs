@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DAY, HOUR, customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, fullAddress, ownerAlert, rebookMessage,
+  DAY, HOUR, calendarUrl, customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, fullAddress, ownerAlert, rebookMessage,
 } from "./business-notify-shared.js";
 
 const now = Date.parse("2026-12-03T15:00:00Z");
@@ -128,4 +128,32 @@ test("rebook nudges: consented, 6–13 weeks after the last visit, nothing booke
   const m = rebookMessage(customers[0], profile, { lastService: "Box Braids" });
   assert.match(m.text, /your Box Braids at Glamour African Hair Braiding/);
   assert.match(m.text, /\/business\/glamour-african-hair-braiding\/book/);
+});
+
+test("the booking email shows the time like an appointment card, with the logo and a calendar button", () => {
+  const m = customerMessage("NEW", { ...booking, durationMinutes: 150 }, { ...profile, logoPath: "biz/u1/logo.jpg" }, { manageUrl: "/b/Ab3dE9xK2pQr" });
+  assert.match(m.html, /<img src="https:\/\/innovacaresoftware\.com\/api\/public\/media\/biz\/u1\/logo\.jpg"/);
+  assert.match(m.html, /Saturday, December 5<br><span[^>]*>10:30 AM EST<\/span>/);
+  assert.match(m.html, />2 h 30 min</);
+  assert.match(m.html, /href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE[^"]*dates=20261205T153000Z%2F20261205T180000Z/);
+  assert.match(m.html, />Add to calendar<\/a>/);
+  assert.match(m.html, /Visit Glamour African Hair Braiding/);
+  // A request is not on the calendar yet.
+  assert.doesNotMatch(customerMessage("NEW", { ...booking, status: "REQUESTED" }, profile).html, /Add to calendar/);
+});
+
+test("calendar links carry the title, place and times in UTC", () => {
+  const url = new URL(calendarUrl({ title: "Braids at Glamour", startMs: Date.parse("2026-12-05T15:30:00Z"), endMs: Date.parse("2026-12-05T17:00:00Z"), location: "Perry, GA" }));
+  assert.equal(url.searchParams.get("text"), "Braids at Glamour");
+  assert.equal(url.searchParams.get("dates"), "20261205T153000Z/20261205T170000Z");
+  assert.equal(url.searchParams.get("location"), "Perry, GA");
+});
+
+test("owner alerts, feedback and rebook messages have an HTML version", () => {
+  const alert = ownerAlert("NEW", { ...booking, status: "REQUESTED" }, profile);
+  assert.match(alert.html, />Confirm or decline<\/a>/);
+  assert.match(alert.html, /Awa Diallo/);
+  assert.match(alert.html, /Sent with InnovaBook\./);
+  assert.match(feedbackMessage(booking, profile, "https://innovacaresoftware.com/feedback/tok").html, /<a href="https:\/\/innovacaresoftware\.com\/feedback\/tok"[^>]*>Rate your visit/);
+  assert.match(rebookMessage({ name: "Awa" }, profile, { lastService: "Braids" }).html, />Book my next appointment<\/a>/);
 });

@@ -1,6 +1,7 @@
 import "server-only";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 import { sendConsentedSms } from "@/lib/sms-consent";
+import { emailHtml } from "@/lib/business-notify-shared";
 
 // Messages the app sends to clients on its own. Every message points to the portal
 // rather than carrying tax details, since email and text are not private channels.
@@ -24,7 +25,13 @@ const BUSINESS_STAGES = {
 
 export async function emailClient({ to, name, subject, text, link = "/portal" }) {
   if (!mailerConfigured() || !to) return false;
-  await sendEmail({ to, subject, fromName: FROM, text: `Hi ${first(name)},\n\n${text}\n\nLog in: ${SITE}${link}\n\nInnovaCare Tax` });
+  const html = emailHtml({
+    business: "InnovaCare Tax", heading: subject, greeting: `Hi ${first(name)},`, line: text,
+    button: { label: "Open my portal", url: `${SITE}${link}` },
+    note: "For your privacy, tax details are only shown after you log in.",
+    footer: "platform", brand: "InnovaCare Tax", tagline: "Tax preparation and filing, with a preparer who knows you.",
+  });
+  await sendEmail({ to, subject, fromName: FROM, text: `Hi ${first(name)},\n\n${text}\n\nLog in: ${SITE}${link}\n\nInnovaCare Tax`, html });
   return true;
 }
 

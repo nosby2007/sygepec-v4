@@ -17,7 +17,7 @@ export default async function Page() {
   return (
     <main className="m-main m-flush" style={{ paddingTop: 0 }}>
       <div className="m-cover" style={p?.coverPath ? { backgroundImage: `url(${mediaUrl(p.coverPath)})` } : undefined}>
-        <CoverTools publicUrl={h.published ? h.publicUrl : null} name={name} hasProfile={Boolean(p)} />
+        <CoverTools publicUrl={h.published ? h.publicUrl : null} hasProfile={Boolean(p)} />
       </div>
       <div className="m-profile-card">
         <ImagePicker target="logo" label="Change profile photo" disabled={!p} className="m-profile-logo" style={p?.logoPath ? { backgroundImage: `url(${mediaUrl(p.logoPath)})` } : undefined}>
@@ -32,9 +32,9 @@ export default async function Page() {
           <div className="m-progress"><i style={{ width: `${(level.doneCount / level.total) * 100}%` }} /></div>
         </Link>
         <div className="m-list m-gap" style={{ textAlign: "left", border: 0 }}>
-          <Link className="m-row" href="/portal/business/plan">
+          <Link className="m-row" href="/m/business/billing">
             <div className="m-row-icon"><Icon name="wallet" size={26} /></div>
-            <div className="m-row-text"><b>Plan &amp; getting paid</b><span>{h.payout?.chargesEnabled ? "Card payments are on. Change your plan, see payouts." : "Change your plan, and add your bank to take cards and get paid."}</span></div>
+            <div className="m-row-text"><b>Subscription &amp; billing</b><span>{h.payout?.chargesEnabled ? "Card payments are on. Change your plan, see payouts." : "Change your plan, and add your bank to take cards and get paid."}</span></div>
             <Icon name="chevron" size={20} className="m-chev" />
           </Link>
           <Link className="m-row" href="/m/business/taxes">

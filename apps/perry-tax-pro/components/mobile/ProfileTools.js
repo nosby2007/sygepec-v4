@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import QRCode from "qrcode";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/mobile/Sheet";
 import { shareLink, tap } from "@/components/mobile/native";
@@ -59,34 +58,14 @@ export function ImagePicker({ target, label, disabled, className, style, childre
   );
 }
 
-export function CoverTools({ publicUrl, name, hasProfile }) {
-  const [qr, setQr] = useState(false);
+export function CoverTools({ publicUrl, hasProfile }) {
   return (
     <div className="m-cover-tools">
       <Link href="/portal/business/profile" aria-label="Edit business details"><Icon name="edit" size={22} /></Link>
       <ImagePicker target="cover" label="Change cover photo" disabled={!hasProfile}><Icon name="camera" size={22} /></ImagePicker>
       {publicUrl && <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="See your public page"><Icon name="eye" size={22} /></a>}
-      <button type="button" className="push" disabled={!publicUrl} onClick={() => setQr(true)}>Share Profile <Icon name="qr" size={20} /></button>
-      {qr && <ShareSheet url={publicUrl} name={name} onClose={() => setQr(false)} />}
+      <Link className="push" href="/m/business/share">Share Profile <Icon name="qr" size={20} /></Link>
     </div>
-  );
-}
-
-function ShareSheet({ url, name, onClose }) {
-  const [svg, setSvg] = useState("");
-  const [note, setNote] = useState("");
-  useEffect(() => {
-    QRCode.toString(url, { type: "svg", margin: 1, width: 220 }).then(setSvg).catch(() => setSvg(""));
-  }, [url]);
-  return (
-    <Sheet title="Share your profile" onClose={onClose}>
-      <p className="m-sub">Clients scan this code to see your services and book. Print it for your front desk or mirror.</p>
-      {/* Generated locally from your own page link; contains no script. */}
-      <div className="m-qr" dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="m-search" style={{ fontSize: 14 }}><Icon name="link" size={18} /><input readOnly value={url} aria-label="Your page link" onFocus={(e) => e.target.select()} /></div>
-      <button type="button" className="m-btn" onClick={async () => { const r = await shareLink({ title: name, text: `Book with ${name} online:`, url }); if (r === "copied") setNote("Link copied."); }}><Icon name="share" size={18} /> Share link</button>
-      {note && <div className="m-alert ok">{note}</div>}
-    </Sheet>
   );
 }
 

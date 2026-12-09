@@ -178,7 +178,7 @@ const RUNNERS = {
       }
       const m = feedbackMessage(b, profile, `${SITE}/feedback/${token}`);
       results.push(await deliverForBusiness(ctx, profile, {
-        email: { to: b.customerEmail, subject: m.subject, text: m.text },
+        email: { to: b.customerEmail, subject: m.subject, text: m.text, html: m.html },
         mark: { path: `bizBookings/${b.id}`, fields: { feedbackRequestedAt: new Date(ctx.nowMs).toISOString() } },
       }));
     }
@@ -214,7 +214,7 @@ const RUNNERS = {
         const links = await unsubscribeLinks(businessId, profile.slug, customer.email);
         const m = rebookMessage(customer, profile, { lastService: last.serviceName, site: SITE });
         results.push(await deliverForBusiness(ctx, profile, {
-          email: { to: customer.email, subject: m.subject, text: m.text, unsubscribeUrl: links.page, oneClickUrl: links.oneClick },
+          email: { to: customer.email, subject: m.subject, text: m.text, html: m.html, unsubscribeUrl: links.page, oneClickUrl: links.oneClick },
           mark: { path: `taxBusinessCustomers/${customer.id}`, fields: { rebookNudgeAt: new Date(ctx.nowMs).toISOString() } },
         }));
       }

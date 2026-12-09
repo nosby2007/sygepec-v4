@@ -9,6 +9,7 @@ const VIEWS = {
   pending: { icon: "clock", title: "Payment processing", text: "Your payment is still being confirmed. It will show in the app shortly." },
   cancelled: { icon: "x", title: "Payment cancelled", text: "Nothing was charged. You can pay from the app whenever you are ready." },
   connect: { icon: "check", title: "Back to InnovaCare Business", text: "You can return to the app to see where your payment account stands." },
+  billing: { icon: "check", title: "Billing details updated", text: "Your changes are saved with Stripe. Return to the app to see your subscription." },
 };
 
 // Stripe's pages open in the phone's browser, which is not signed in. People who started
