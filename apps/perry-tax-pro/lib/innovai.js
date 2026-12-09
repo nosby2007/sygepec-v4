@@ -145,9 +145,12 @@ export async function concierge(who, input) {
 
   // Businesses that take bookings, in directory order, of the right type and place.
   const entries = (await directoryEntries()).filter((e) => e.kind === "business" && e.publicBooking);
-  let pool = searchEntries(entries, { category: q.category });
+  // The right type first, then any whose name or tagline matches the words.
+  const typed = q.category ? searchEntries(entries, { category: q.category }) : [];
+  const worded = q.words ? q.words.split(" ").flatMap((w) => searchEntries(entries, { q: w })) : [];
+  let pool = [...new Map([...typed, ...worded].map((e) => [e.key, e])).values()];
+  if (!q.category && !q.words) pool = entries;
   if (q.city) pool = pool.filter((e) => sameCity(q.city, e.city));
-  if (!q.category && q.words) pool = searchEntries(pool, { q: q.words });
 
   const results = [];
   for (const e of pool.slice(0, 8)) {

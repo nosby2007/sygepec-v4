@@ -152,7 +152,8 @@ function addDaysIso(day, n) {
   return d.toISOString().slice(0, 10);
 }
 
-// Services that fit the request: under budget, and matching the words when any match.
+// Services that fit the request: under budget, the ones matching the words first. The
+// business was already picked for its type, so with no match every affordable service stays.
 const norm = (t) => ` ${String(t || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim()} `;
 export function fittingServices(services, { words = "", maxPriceCents = 0 } = {}) {
   const affordable = services.filter((s) => !maxPriceCents || (s.priceCents || 0) <= maxPriceCents);
@@ -160,7 +161,7 @@ export function fittingServices(services, { words = "", maxPriceCents = 0 } = {}
   if (!ws.length) return affordable;
   const score = (s) => ws.filter((w) => norm(`${s.name} ${s.description || ""}`).includes(` ${w.replace(/s$/, "")}`)).length;
   const matched = affordable.filter((s) => score(s) > 0).sort((a, b) => score(b) - score(a));
-  return matched.length ? matched : [];
+  return matched.length ? [...matched, ...affordable.filter((s) => !matched.includes(s))] : affordable;
 }
 
 // Open times on the wanted day and part of the day; hour is the business's local hour.
