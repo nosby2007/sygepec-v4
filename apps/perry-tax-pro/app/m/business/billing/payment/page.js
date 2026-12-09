@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import BillingButton from "@/components/mobile/BillingButton";
+import { redirect } from "next/navigation";
+import { iosApp } from "@/lib/auth";
 import { loadBilling } from "../load";
 
 export const metadata = { title: "Card on file" };
@@ -11,6 +13,7 @@ const BRANDS = { visa: "Visa", mastercard: "Mastercard", amex: "American Express
 // The card the InnovaBook plan is charged to. Card numbers are never typed into the app:
 // changes happen on Stripe's secure page.
 export default async function Page() {
+  if (await iosApp()) redirect("/m/business/billing"); // no card step in the iOS apps (lib/app-mode.js)
   const b = await loadBilling();
   const c = b.card;
   return (

@@ -4,6 +4,7 @@ import PlanCard from "@/components/mobile/PlanCard";
 import BillingButton from "@/components/mobile/BillingButton";
 import { BUSINESS_PLANS, money } from "@/lib/billing";
 import { PLAN_HIGHLIGHTS, PLAN_ORDER } from "@/lib/plans";
+import { iosApp } from "@/lib/auth";
 import { loadBilling, longDate } from "../load";
 
 export const metadata = { title: "My plan" };
@@ -13,6 +14,24 @@ export default async function Page() {
   const b = await loadBilling();
   const s = b.summary;
   const subscribed = ["active", "ending", "past_due"].includes(s.state);
+  // The iOS apps show the plan and let it be stopped, but sell nothing (lib/app-mode.js).
+  if (await iosApp()) {
+    return (
+      <main className="m-main">
+        <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> My plan</Link></div>
+        <PlanCard summary={s}>
+          {subscribed && s.state !== "ending" && (
+            <div className="m-gap">
+              <BillingButton body={{ action: "cancelPlan" }} label="Stop renewing" className="m-btn danger" busyLabel="Saving…"
+                confirm={`Cancel your ${s.name} plan? You keep every feature until ${longDate(s.date)}, then it stops renewing.`}
+                ok="Your plan will end at the close of this billing period." />
+            </div>
+          )}
+        </PlanCard>
+        <p className="m-sub">Plans can&apos;t be bought or changed in the iPhone app.</p>
+      </main>
+    );
+  }
   return (
     <main className="m-main">
       <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> My plan</Link></div>

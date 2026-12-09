@@ -22,6 +22,15 @@ export function appFromUserAgent(ua = "") {
   return null;
 }
 
+// The iOS apps sell no InnovaBook plan (App Review Guideline 3.1.1 / 3.1.3(f)): there the
+// business app shows the plan and its status but has no prices to pick, no plan or card
+// buttons and no link to buy elsewhere. Plans are bought on the website. Client deposits
+// pay for services done in person, so they stay on Stripe everywhere (3.1.3(e)).
+export function iosAppFromUserAgent(ua = "") {
+  const value = String(ua || "");
+  return appFromUserAgent(value) !== null && !/Android/i.test(value) && /iPhone|iPad|iPod|Macintosh/.test(value);
+}
+
 // Each app takes only its own accounts, so business and personal data never mix on one
 // device app: the business app takes business owners (and staff, who go on to /admin),
 // the client app takes client accounts. Returns the app the account belongs in instead

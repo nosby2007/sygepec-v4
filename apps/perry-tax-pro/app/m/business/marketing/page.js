@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getFirebaseSession } from "@/lib/auth";
+import { getFirebaseSession, iosApp } from "@/lib/auth";
 import { loadBusinessHome } from "@/lib/mobile-business";
 import { allows } from "@/lib/plans";
 import Icon from "@/components/Icon";
@@ -20,6 +20,7 @@ export default async function Page() {
   const onlineYtd = h.bookings.filter((b) => b.source !== "OWNER" && b.start_ms >= yearStart && b.status !== "CANCELLED");
   const canCampaign = allows(h.plan, "CAMPAIGNS");
   const canFeedback = allows(h.plan, "FEEDBACK");
+  const ios = await iosApp();
 
   return (
     <main className="m-main">
@@ -67,7 +68,7 @@ export default async function Page() {
           <div><span>Campaigns</span><b>{sent.length}</b></div>
           <div><span>Can receive</span><b>{h.customers.filter((c) => c.marketingConsent && c.email).length}</b></div>
         </div>
-        <Link className="m-btn ghost m-gap" href={canCampaign ? "/portal/business/growth" : "/portal/business/plan?upgrade=CAMPAIGNS"}>{canCampaign ? "Write a campaign" : "See plans"}</Link>
+        {(canCampaign || !ios) && <Link className="m-btn ghost m-gap" href={canCampaign ? "/portal/business/growth" : "/portal/business/plan?upgrade=CAMPAIGNS"}>{canCampaign ? "Write a campaign" : "See plans"}</Link>}
       </div>
 
       <div className="m-card">
@@ -84,7 +85,7 @@ export default async function Page() {
           <div><span>Requested</span><b>{h.feedbackRequests.length}</b></div>
           <div><span>Featured</span><b>{h.feedback.filter((f) => f.featured).length}</b></div>
         </div>
-        <Link className="m-btn ghost m-gap" href={canFeedback ? "/portal/business/growth" : "/portal/business/plan?upgrade=FEEDBACK"}>{canFeedback ? "Manage reviews" : "See plans"}</Link>
+        {(canFeedback || !ios) && <Link className="m-btn ghost m-gap" href={canFeedback ? "/portal/business/growth" : "/portal/business/plan?upgrade=FEEDBACK"}>{canFeedback ? "Manage reviews" : "See plans"}</Link>}
       </div>
 
       <div className="m-card">

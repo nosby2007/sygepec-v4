@@ -1,5 +1,5 @@
 import { audit } from "@/lib/audit";
-import { appMode, getFirebaseSession } from "@/lib/auth";
+import { appMode, getFirebaseSession, iosApp } from "@/lib/auth";
 import {
   PaymentError, chooseRefundTransfer, openBillingPortal, setFee, setSubscriptionCancel, startCheckout, startSubscription,
 } from "@/lib/payments";
@@ -39,6 +39,10 @@ export async function POST(req) {
   const body = await req.json().catch(() => ({}));
   const run = ACTIONS[body.action];
   if (!run) return Response.json({ error: "Unsupported action." }, { status: 400, headers: privateHeaders });
+  // No plan, card or billing-portal step from the iOS apps (App Review 3.1, lib/app-mode.js).
+  if (["plan", "resumePlan", "billingPortal"].includes(body.action) && await iosApp()) {
+    return Response.json({ error: "Plans can't be changed in the iPhone app." }, { status: 403, headers: privateHeaders });
+  }
   if (["fee", "paid", "waive", "reopen"].includes(body.action) && session.role === "PREPARER" && !await mayEditCase(session, body.kind, body.refId)) {
     return Response.json({ error: "Only the assigned preparer or the general admin can change this fee." }, { status: 403, headers: privateHeaders });
   }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import InvoiceRow from "@/components/mobile/InvoiceRow";
 import { money, splitInvoices } from "@/lib/billing";
+import { iosApp } from "@/lib/auth";
 import { loadBilling, longDate } from "../load";
 
 export const metadata = { title: "Payments to InnovaBook" };
@@ -13,6 +14,7 @@ export default async function Page({ searchParams }) {
   const asked = (await searchParams)?.tab;
   const tab = TABS.some(([k]) => k === asked) ? asked : "next";
   const b = await loadBilling();
+  const ios = await iosApp();
   const { next, overdue, history } = splitInvoices(b.invoices, b.summary);
   return (
     <main className="m-main">
@@ -41,8 +43,10 @@ export default async function Page({ searchParams }) {
         <div className="m-empty">
           <Icon name="calendar" size={34} />
           <b>No charge coming up</b>
-          {b.summary.state === "ending" ? `Your plan ends on ${longDate(b.summary.date)} and will not renew.` : b.summary.state === "trial" ? `You are on your free trial until ${longDate(b.summary.date)}. Nothing is charged until you choose a plan.` : "Choose a plan to keep using every feature."}
-          <Link className="m-btn m-gap" href="/m/business/billing/subscription">See plans</Link>
+          {b.summary.state === "ending" ? `Your plan ends on ${longDate(b.summary.date)} and will not renew.`
+            : b.summary.state === "trial" ? `You are on your free trial until ${longDate(b.summary.date)}.${ios ? "" : " Nothing is charged until you choose a plan."}`
+            : ios ? "You have no active plan." : "Choose a plan to keep using every feature."}
+          {!ios && <Link className="m-btn m-gap" href="/m/business/billing/subscription">See plans</Link>}
         </div>
       ))}
 
