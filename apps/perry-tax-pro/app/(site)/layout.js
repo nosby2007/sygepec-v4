@@ -1,5 +1,6 @@
 import { SiteHeader, SiteFooter } from "@/components/Site";
 import AppBar from "@/components/AppBar";
+import InnovAIBubble from "@/components/InnovAIBubble";
 import { appMode } from "@/lib/auth";
 import { appHome } from "@/lib/app-mode";
 import "./site.css";
@@ -13,6 +14,7 @@ export default async function SiteLayout({ children }) {
       <div className="pub app-mode">
         <AppBar title="InnovaCare" home={appHome(app)} />
         {children}
+        <InnovAIBubble />
       </div>
     );
   }
@@ -21,6 +23,7 @@ export default async function SiteLayout({ children }) {
       <SiteHeader />
       {children}
       <SiteFooter />
+      <InnovAIBubble />
     </div>
   );
 }

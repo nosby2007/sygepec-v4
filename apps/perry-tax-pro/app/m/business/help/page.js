@@ -1,44 +1,10 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import { getSiteSettings } from "@/lib/cms";
+import { HELP_TOPICS as TOPICS } from "@/lib/help-topics";
 
 export const metadata = { title: "Help center" };
 
-const TOPICS = [
-  {
-    title: "Calendar & appointments",
-    items: [
-      ["Add a booking", "On Agenda, tap +. Pick or type the client, the service, the day and the time. The calendar refuses times that are already taken."],
-      ["Confirm an online request", "New online requests show on the bell and the clipboard button. Open one and tap Confirm. Turn on automatic confirmation under Settings › Online booking."],
-      ["Move or cancel", "Tap the booking, then Reschedule or Cancel booking. A cancelled time becomes free for others to book."],
-      ["Send a reminder", "Open a confirmed booking and tap Text reminder or Email reminder. Automatic reminders are part of the Advanced plan."],
-    ],
-  },
-  {
-    title: "Clients",
-    items: [
-      ["Add a client", "On Clients, tap New client. Tick “Agreed to marketing messages” only if the client said yes."],
-      ["Groups", "Clients are grouped by stage (lead, customer, regular, lapsed) and by any tags you add."],
-      ["Notes and history", "Open a client and tap Show under History to read and add notes, calls and visits."],
-    ],
-  },
-  {
-    title: "Getting paid",
-    items: [
-      ["Take a card payment", "On Get paid, add the items, then Charge card. The client scans the QR code (or you open the page on your phone) and pays by card, Apple Pay or Google Pay."],
-      ["Cash", "Tap Cash. The sale is added to your books as income straight away."],
-      ["Payouts", "Card payments go to your bank through your own payment account. Set it up under Settings › Payments & checkout."],
-    ],
-  },
-  {
-    title: "Growing & your page",
-    items: [
-      ["Get more bookings", "Publish your page, then put its link on Google, Instagram and Facebook. Share it from Marketing or Profile."],
-      ["Portfolio", "On Business, tap Upload photos. Photos show on your public page."],
-      ["Growth levels", "Profile › level card lists the next steps that bring in more clients."],
-    ],
-  },
-];
 
 export default async function Page() {
   const site = await getSiteSettings().catch(() => null);

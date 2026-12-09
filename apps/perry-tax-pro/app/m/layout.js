@@ -1,5 +1,6 @@
 import "./mobile.css";
 import AppMark from "@/components/mobile/AppMark";
+import InnovAIBubble from "@/components/InnovAIBubble";
 
 // The InnovaBook mobile app. The Android/iOS shell (mobile/ in this repo) opens /m on
 // the live site; the same screens also work in a phone browser.
@@ -18,5 +19,5 @@ export const viewport = {
 };
 
 export default function MobileLayout({ children }) {
-  return <div className="m-app"><AppMark />{children}</div>;
+  return <div className="m-app"><AppMark />{children}<InnovAIBubble /></div>;
 }

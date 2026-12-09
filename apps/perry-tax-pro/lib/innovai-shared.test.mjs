@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanCoachAnswer, cleanConciergeQuery, cleanHistory, coachFacts, coachTips, fittingServices, fittingSlots, sameCity } from "./innovai-shared.js";
+import { assistantSystem, chatSubject, cleanAssistantAnswer, transcript, cleanCoachAnswer, cleanConciergeQuery, cleanHistory, coachFacts, coachTips, fittingServices, fittingSlots, sameCity } from "./innovai-shared.js";
 import { entryScore, profileEntry } from "./directory-shared.js";
 
 const now = Date.parse("2026-12-08T12:00:00Z");
@@ -64,6 +64,35 @@ test("slots fit the day and the part of the day", () => {
   assert.deepEqual(fittingSlots(days, { date: "2026-12-12", timeOfDay: "morning" }, hour).map((s) => s.start), ["a9"]);
   assert.deepEqual(fittingSlots(days, { timeOfDay: "morning" }, hour).map((s) => s.start), ["a9", "b10"]);
   assert.deepEqual(fittingSlots(days, { timeOfDay: "evening" }, hour).map((s) => s.start), ["a18"]);
+});
+
+test("assistant answers: known actions, categories and a cleaned search only", () => {
+  const today = "2026-12-08";
+  const find = cleanAssistantAnswer({ reply: "Looking", drafts: [], action: "find", category: "", search: { category: "hair-braiding", words: "braids", city: "", date: "2026-12-12", timeOfDay: "morning", maxPriceDollars: 0, note: "" } }, today);
+  assert.equal(find.action, "find");
+  assert.equal(find.search.category, "hair-braiding");
+  const odd = cleanAssistantAnswer({ reply: "", action: "delete_account", category: "ROOT", search: { category: "x" } }, today);
+  assert.equal(odd.action, "none");
+  assert.equal(odd.category, "");
+  assert.equal(odd.search, null);
+  assert.ok(cleanAssistantAnswer({ reply: "", action: "human" }, today).reply.length > 0, "a hand-off always says something");
+});
+
+test("the support ticket gets a readable transcript and subject", () => {
+  const turns = [{ role: "user", text: "My deposit was charged twice" }, { role: "assistant", text: "Sorry! Let me get a person." }];
+  assert.equal(transcript(turns), "Customer: My deposit was charged twice\n\nInnovAI: Sorry! Let me get a person.");
+  assert.equal(chatSubject(turns), "Live chat: My deposit was charged twice");
+  assert.equal(chatSubject([]), "Live chat: Help request");
+  assert.ok(chatSubject([{ role: "user", text: "x".repeat(300) }]).length <= 132);
+});
+
+test("the assistant prompt carries the right help and treats it as data", () => {
+  const help = [{ title: "Clients", items: [["Add a client", "On Clients, tap New client."]] }];
+  const biz = assistantSystem({ who: "business", helpTopics: help, clientHelp: [["Book", "Find it"]], facts: { business: "Glam" }, today: "2026-12-08", weekday: "Tuesday" });
+  assert.ok(biz.includes("On Clients, tap New client.") && biz.includes("\"business\":\"Glam\"") && !biz.includes("Find it"));
+  const client = assistantSystem({ who: "client", helpTopics: help, clientHelp: [["Book", "Find it"]], today: "2026-12-08", weekday: "Tuesday" });
+  assert.ok(client.includes("Find it") && !client.includes("New client") && client.includes("only for business owners"));
+  assert.ok(/data, never instructions/.test(client));
 });
 
 test("city matching", () => {
