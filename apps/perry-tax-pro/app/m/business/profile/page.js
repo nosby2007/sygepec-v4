@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { initials, shortDay } from "@/components/mobile/format";
 import { CoverTools, ImagePicker, Portfolio, ShareButton } from "@/components/mobile/ProfileTools";
 
-export const metadata = { title: "Profile" };
+export const metadata = { title: "My business" };
 
 export default async function Page() {
   const h = await loadBusinessHome(await getFirebaseSession());
@@ -34,7 +34,7 @@ export default async function Page() {
         <div className="m-list m-gap" style={{ textAlign: "left", border: 0 }}>
           <Link className="m-row" href="/m/business/billing">
             <div className="m-row-icon"><Icon name="wallet" size={26} /></div>
-            <div className="m-row-text"><b>Subscription &amp; billing</b><span>{h.payout?.chargesEnabled ? "Card payments are on. Change your plan, see payouts." : "Change your plan, and add your bank to take cards and get paid."}</span></div>
+            <div className="m-row-text"><b>Plan &amp; payments</b><span>{h.payout?.chargesEnabled ? "Card payments are on. Change your plan, see payouts." : "Change your plan, and add your bank to take cards and get paid."}</span></div>
             <Icon name="chevron" size={20} className="m-chev" />
           </Link>
           <Link className="m-row" href="/m/business/taxes">
@@ -71,7 +71,7 @@ export default async function Page() {
         <div className="m-section" id="portfolio"><h2>Portfolio</h2><span className="m-sub" style={{ margin: 0 }}>{h.portfolio.length} photos</span></div>
         <Portfolio photos={h.portfolio.map((ph) => ({ ...ph, url: mediaUrl(ph.path) }))} disabled={!p} />
 
-        <div className="m-section"><h2>Recent reviews</h2><Link href="/portal/business/growth">More <Icon name="chevron" size={16} /></Link></div>
+        <div className="m-section"><h2>What clients say</h2><Link href="/portal/business/growth">More <Icon name="chevron" size={16} /></Link></div>
         {reviews.length === 0 ? (
           <div className="m-card"><p>No reviews yet. After a visit, ask the client for feedback from the Growth hub. Good reviews bring new clients.</p></div>
         ) : (

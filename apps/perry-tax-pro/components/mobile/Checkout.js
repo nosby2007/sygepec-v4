@@ -58,7 +58,7 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
 
   return (
     <main className="m-main">
-      <div className="m-head"><h1>Checkout</h1>{fromBooking && <span className="m-status on">From booking</span>}</div>
+      <div className="m-head"><h1>Get paid</h1>{fromBooking && <span className="m-status on">From booking</span>}</div>
 
       <button type="button" className="m-pick" onClick={() => setSheet("client")}>
         {client ? <div className="m-avatar">{initials(client.name)}</div> : <div className="m-avatar" style={{ background: "var(--surface-3)", color: "var(--faint)" }}><Icon name="user" size={26} /></div>}

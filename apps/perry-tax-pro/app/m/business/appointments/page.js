@@ -4,7 +4,7 @@ import { queryCollection, TAX_TENANT } from "@/lib/firebase";
 import { zonedParts } from "@/lib/timezone";
 import Calendar from "@/components/mobile/Calendar";
 
-export const metadata = { title: "Appointments" };
+export const metadata = { title: "Agenda" };
 
 export default async function Page({ searchParams }) {
   const session = await getFirebaseSession();

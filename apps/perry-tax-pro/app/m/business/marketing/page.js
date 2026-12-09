@@ -7,7 +7,7 @@ import { dollars, shortDay } from "@/components/mobile/format";
 import InviteClients from "@/components/mobile/InviteClients";
 import { ShareButton } from "@/components/mobile/ProfileTools";
 
-export const metadata = { title: "Marketing" };
+export const metadata = { title: "Grow" };
 
 export default async function Page() {
   const h = await loadBusinessHome(await getFirebaseSession());
@@ -23,7 +23,7 @@ export default async function Page() {
 
   return (
     <main className="m-main">
-      <div className="m-head"><h1>Marketing</h1></div>
+      <div className="m-head"><h1>Grow</h1></div>
 
       <div className="m-hero">
         <h3>More bookings from Google?</h3>

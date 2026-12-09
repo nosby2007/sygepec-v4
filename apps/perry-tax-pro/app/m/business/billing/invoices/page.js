@@ -5,7 +5,7 @@ import BillingButton from "@/components/mobile/BillingButton";
 import { money } from "@/lib/billing";
 import { loadBilling } from "../load";
 
-export const metadata = { title: "Invoices" };
+export const metadata = { title: "Receipts & invoices" };
 export const dynamic = "force-dynamic";
 
 // Every InnovaBook invoice for this workspace, by year, with Stripe's receipt and PDF.
@@ -18,7 +18,7 @@ export default async function Page() {
   }
   return (
     <main className="m-main">
-      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Invoices</Link></div>
+      <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> Receipts</Link></div>
       {b.invoicesFailed && <div className="m-alert info">Your invoices could not be loaded from Stripe just now. Please try again in a moment.</div>}
       {b.invoices.length === 0 ? (
         <div className="m-empty"><Icon name="receipt" size={34} /><b>No invoices yet</b>An invoice is made every month once you are on a paid plan.</div>
@@ -33,9 +33,9 @@ export default async function Page() {
       ))}
       {b.hasCustomer && (
         <div className="m-card m-gap">
-          <h3>Business details for invoicing</h3>
+          <h3>Name &amp; address on receipts</h3>
           <p>The name, email and address printed on your invoices. They are kept by Stripe.</p>
-          <div className="m-gap"><BillingButton body={{ action: "billingPortal" }} label="Edit billing details" icon="edit" className="m-btn ghost" /></div>
+          <div className="m-gap"><BillingButton body={{ action: "billingPortal" }} label="Change them" icon="edit" className="m-btn ghost" /></div>
         </div>
       )}
       <p className="m-sub" style={{ marginTop: 14 }}>Keep these for your books: your InnovaBook plan is a business expense.</p>

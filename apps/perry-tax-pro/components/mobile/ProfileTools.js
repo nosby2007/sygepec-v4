@@ -64,7 +64,7 @@ export function CoverTools({ publicUrl, hasProfile }) {
       <Link href="/portal/business/profile" aria-label="Edit business details"><Icon name="edit" size={22} /></Link>
       <ImagePicker target="cover" label="Change cover photo" disabled={!hasProfile}><Icon name="camera" size={22} /></ImagePicker>
       {publicUrl && <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="See your public page"><Icon name="eye" size={22} /></a>}
-      <Link className="push" href="/m/business/share">Share Profile <Icon name="qr" size={20} /></Link>
+      <Link className="push" href="/m/business/share">Get booked <Icon name="qr" size={20} /></Link>
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function Portfolio({ photos, disabled }) {
         <div className="m-card"><p>Show your best work. Photos appear on your public page, where they help new clients choose you.</p></div>
       )}
       <div className="m-btns m-gap">
-        <button type="button" className="m-btn ghost" disabled={disabled || !!state.busy} onClick={() => input.current?.click()}><Icon name="camera" size={20} /> {state.busy || "Add from phone"}</button>
+        <button type="button" className="m-btn ghost" disabled={disabled || !!state.busy} onClick={() => input.current?.click()}><Icon name="camera" size={20} /> {state.busy || "Upload photos"}</button>
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={add} />
       {state.error && <div className="m-alert">{state.error}</div>}

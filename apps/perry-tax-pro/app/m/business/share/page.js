@@ -4,14 +4,14 @@ import { loadBusinessHome } from "@/lib/mobile-business";
 import Icon from "@/components/Icon";
 import ShareProfile from "@/components/mobile/ShareProfile";
 
-export const metadata = { title: "Share profile" };
+export const metadata = { title: "Get booked" };
 
 export default async function Page() {
   const h = await loadBusinessHome(await getFirebaseSession());
   const name = h.profile?.name || "Your business";
   return (
     <main className="m-main">
-      <div className="m-head"><Link className="m-back" href="/m/business/profile"><Icon name="back" size={24} /> Share profile</Link></div>
+      <div className="m-head"><Link className="m-back" href="/m/business/profile"><Icon name="back" size={24} /> Get booked</Link></div>
       {h.published && h.publicUrl ? (
         <ShareProfile url={h.publicUrl} name={name} />
       ) : (
