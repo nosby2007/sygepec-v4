@@ -22,14 +22,21 @@ export function appFromUserAgent(ua = "") {
   return null;
 }
 
-// The iOS apps sell no InnovaBook plan (App Review Guideline 3.1.1 / 3.1.3(f)): there the
-// business app shows the plan and its status but has no prices to pick, no plan or card
-// buttons and no link to buy elsewhere. Plans are bought on the website. Client deposits
-// pay for services done in person, so they stay on Stripe everywhere (3.1.3(e)).
+// The iOS apps sell no InnovaBook plan in the app (App Review Guideline 3.1.1): there the
+// business app shows the plan and its status but has no prices to pick and no plan or card
+// buttons. Instead a link opens the plans page in the phone's browser, which the US
+// storefront allows (3.1.1(a), US). Client deposits pay for services done in person, so
+// they stay on Stripe everywhere (3.1.3(e)).
 export function iosAppFromUserAgent(ua = "") {
   const value = String(ua || "");
   return appFromUserAgent(value) !== null && !/Android/i.test(value) && /iPhone|iPad|iPod|Macintosh/.test(value);
 }
+
+// The plans page in the phone's browser. Firebase Hosting's own address is outside the
+// apps' allowNavigation, so the shell hands it to Safari, and the site then moves it to
+// its own domain (lib/canonical-host.js).
+export const WEB_PLANS_ORIGIN = "https://perry-tax-pro-sygepec-v4.firebaseapp.com";
+export const plansOnWeb = (upgrade) => `${WEB_PLANS_ORIGIN}/portal/business/plan${upgrade ? `?upgrade=${encodeURIComponent(upgrade)}` : ""}`;
 
 // Each app takes only its own accounts, so business and personal data never mix on one
 // device app: the business app takes business owners (and staff, who go on to /admin),

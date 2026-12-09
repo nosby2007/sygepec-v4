@@ -41,7 +41,7 @@ export async function POST(req) {
   if (!run) return Response.json({ error: "Unsupported action." }, { status: 400, headers: privateHeaders });
   // No plan, card or billing-portal step from the iOS apps (App Review 3.1, lib/app-mode.js).
   if (["plan", "resumePlan", "billingPortal"].includes(body.action) && await iosApp()) {
-    return Response.json({ error: "Plans can't be changed in the iPhone app." }, { status: 403, headers: privateHeaders });
+    return Response.json({ error: "Plans are bought and changed on the InnovaBook website." }, { status: 403, headers: privateHeaders });
   }
   if (["fee", "paid", "waive", "reopen"].includes(body.action) && session.role === "PREPARER" && !await mayEditCase(session, body.kind, body.refId)) {
     return Response.json({ error: "Only the assigned preparer or the general admin can change this fee." }, { status: 403, headers: privateHeaders });

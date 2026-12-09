@@ -4,6 +4,7 @@ import PlanCard from "@/components/mobile/PlanCard";
 import BillingButton from "@/components/mobile/BillingButton";
 import { BUSINESS_PLANS, money } from "@/lib/billing";
 import { PLAN_HIGHLIGHTS, PLAN_ORDER } from "@/lib/plans";
+import WebPlansLink from "@/components/mobile/WebPlansLink";
 import { iosApp } from "@/lib/auth";
 import { loadBilling, longDate } from "../load";
 
@@ -28,7 +29,8 @@ export default async function Page() {
             </div>
           )}
         </PlanCard>
-        <p className="m-sub">Plans can&apos;t be bought or changed in the iPhone app.</p>
+        <WebPlansLink label={subscribed ? "Change plan or card on our website" : "See plans on our website"} />
+        <p className="m-sub">Plans are bought and changed on the InnovaBook website, which opens in Safari.</p>
       </main>
     );
   }
