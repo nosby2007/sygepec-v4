@@ -102,7 +102,8 @@ export function searchEntries(entries, { q = "", city = "", category = "" } = {}
 // stay below working businesses with the same facts.
 const PRIOR_RATING = 4;
 const PRIOR_WEIGHT = 5;
-export function entryScore(e, s = {}, nowMs = Date.now()) {
+const round1 = (n) => Math.round(n * 10) / 10;
+export function scoreParts(e, s = {}, nowMs = Date.now()) {
   const n = Math.max(0, Number(s.reviews) || 0);
   const avg = Number(s.rating) || 0;
   const rated = n ? (avg * n + PRIOR_RATING * PRIOR_WEIGHT) / (n + PRIOR_WEIGHT) : 0;
@@ -112,7 +113,11 @@ export function entryScore(e, s = {}, nowMs = Date.now()) {
   const profile = (e.logoPath ? 4 : 0) + (e.coverPath ? 4 : 0) + (e.tagline ? 2 : 0);
   const age = (nowMs - Date.parse(e.createdAt || "")) / 86_400_000;
   const fresh = Number.isFinite(age) && age >= 0 && age < 30 ? 10 * (1 - age / 30) : 0;
-  return Math.round((reviews + bookings + online + profile + fresh) * 10) / 10;
+  return { reviews: round1(reviews), bookings: round1(bookings), online, profile, fresh: round1(fresh), total: round1(reviews + bookings + online + profile + fresh) };
+}
+
+export function entryScore(e, s = {}, nowMs = Date.now()) {
+  return scoreParts(e, s, nowMs).total;
 }
 
 export function rankEntries(entries, signals = {}, nowMs = Date.now()) {

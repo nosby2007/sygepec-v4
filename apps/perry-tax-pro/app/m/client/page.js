@@ -40,6 +40,7 @@ export default async function Page({ searchParams }) {
         {session ? <Bell app="client" /> : <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
       </div>
       <form role="search" className="m-search"><Icon name="search" size={20} /><input type="search" name="q" defaultValue={q} placeholder="Service, business or city" aria-label="Search businesses" /></form>
+      <Link href="/m/client/innovai" className="m-ai-ask"><Icon name="sparkle" size={18} /> Ask InnovAI: &ldquo;braids Saturday morning near me&rdquo;</Link>
 
       {next && !q && (
         <Link href="/m/client/bookings" className="m-hero" style={{ display: "block", textDecoration: "none" }}>
