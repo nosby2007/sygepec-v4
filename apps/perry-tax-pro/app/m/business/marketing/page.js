@@ -25,6 +25,12 @@ export default async function Page() {
     <main className="m-main">
       <div className="m-head"><h1>Grow</h1></div>
 
+      <Link href="/m/business/innovai" className="m-card m-ai-entry">
+        <span className="m-orb violet"><Icon name="sparkle" size={28} /></span>
+        <div><h3>InnovAI coach</h3><p>See your directory score, what lifts it, and get help writing posts, texts and descriptions.</p></div>
+        <Icon name="chevron" size={20} className="m-chev" />
+      </Link>
+
       <div className="m-hero">
         <h3>More bookings from Google?</h3>
         <p>{h.published ? "Your page is live. Add its link to your Google Business Profile, Instagram and Facebook so clients can book in a tap." : "Publish your page so clients can find and book you online."}</p>

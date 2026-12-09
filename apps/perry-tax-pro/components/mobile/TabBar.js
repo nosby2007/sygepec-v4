@@ -13,7 +13,7 @@ const BUSINESS_TABS = [
 
 // The client app (/m/client): business pages and booking stay under Explore.
 const CLIENT_TABS = [
-  { href: "/m/client", label: "Explore", icon: "search", also: /^\/m\/client\/(business|book)\// },
+  { href: "/m/client", label: "Explore", icon: "search", also: /^\/m\/client\/((business|book)\/|innovai)/ },
   { href: "/m/client/bookings", label: "Bookings", icon: "calendar" },
   { href: "/m/client/taxes", label: "Taxes", icon: "receipt" },
   { href: "/m/client/profile", label: "Profile", icon: "user" },
@@ -26,7 +26,7 @@ export default function TabBar({ app = "business" }) {
     <div className={`m-tabbar${tabs.length === 4 ? " four" : ""}`}>
       <nav aria-label="Main">
         {tabs.map((t) => {
-          const active = path === t.href || (t.also ? t.also.test(path) : path.startsWith(`${t.href}/`)) || (t.icon === "store" && /^\/m\/business\/(settings|help|levels|portfolio|reviews|taxes|billing|share)/.test(path));
+          const active = path === t.href || (t.also ? t.also.test(path) : path.startsWith(`${t.href}/`)) || (t.icon === "store" && /^\/m\/business\/(settings|help|levels|portfolio|reviews|taxes|billing|share)/.test(path)) || (t.icon === "megaphone" && path.startsWith("/m/business/innovai"));
           return (
             <Link key={t.href} href={t.href} className="m-tab" aria-current={active ? "page" : undefined} prefetch={false}>
               <Icon name={t.icon} size={26} stroke={1.6} />

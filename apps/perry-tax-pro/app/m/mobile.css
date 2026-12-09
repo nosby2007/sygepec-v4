@@ -348,3 +348,32 @@ textarea.m-input { height: auto; padding: 12px 14px; resize: vertical; }
 .m-pay-choice button { text-align: left; border: 1.5px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; color: var(--text); font: inherit; }
 .m-pay-choice button[aria-checked="true"] { border-color: var(--teal-2); background: color-mix(in srgb, var(--teal-2) 10%, var(--surface)); }
 .m-pay-choice span { font-size: 12.5px; color: var(--muted); }
+
+/* InnovAI */
+.m-ai-entry { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit; }
+.m-ai-entry h3 { margin: 0 0 4px; } .m-ai-entry p { margin: 0; }
+.m-ai-ask { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--teal-2) 10%, var(--surface)); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
+.m-ai-score { display: flex; gap: 16px; align-items: center; }
+.m-ai-score h3 { margin: 0 0 4px; } .m-ai-score p { margin: 0; }
+.m-ai-ring { --p: 0; flex: none; width: 86px; height: 86px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, var(--surface) 78%, transparent 80% 100%), conic-gradient(var(--teal-2) calc(var(--p) * 1%), var(--surface-3) 0); }
+.m-ai-ring b { font-size: 28px; line-height: 1; } .m-ai-ring span { font-size: 12px; color: var(--muted); }
+.m-ai-bar { display: grid; grid-template-columns: 1fr 1.1fr auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+.m-ai-bar div { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.m-ai-bar i { display: block; height: 100%; background: var(--teal-2); border-radius: 99px; }
+.m-ai-bar b { font-size: 13px; min-width: 44px; text-align: right; }
+.m-ai-starters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.m-ai-starters .m-chip { text-align: left; }
+.m-ai-log { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.m-ai-msg { max-width: 88%; padding: 10px 14px; border-radius: 18px; line-height: 1.45; white-space: pre-wrap; }
+.m-ai-msg p { margin: 0; }
+.m-ai-msg.me { align-self: flex-end; background: var(--teal-2); color: #fff; border-bottom-right-radius: 6px; }
+.m-ai-msg.bot { align-self: flex-start; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.06); border-bottom-left-radius: 6px; }
+.m-ai-draft { margin-top: 10px; padding: 10px; border-radius: 12px; background: var(--surface-3); display: grid; gap: 8px; }
+.m-ai-draft .m-btn { justify-self: start; }
+.m-ai-typing { display: flex; gap: 5px; padding: 14px; }
+.m-ai-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: m-ai-dot 1s infinite ease-in-out; }
+.m-ai-typing i:nth-child(2) { animation-delay: .15s; } .m-ai-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes m-ai-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.m-ai-input { display: flex; gap: 8px; align-items: center; }
+.m-ai-input .m-input { flex: 1; margin: 0; }
+.m-ai-input .m-btn { flex: none; width: 48px; padding: 0; height: 48px; }
