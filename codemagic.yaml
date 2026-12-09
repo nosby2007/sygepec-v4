@@ -95,7 +95,7 @@ workflows:
     max_build_duration: 60
     working_directory: apps/innovacare-mobile
     integrations:
-      app_store_connect: InnovaCare App Store Connect
+      app_store_connect: Innovacare App Store Connect
     environment:
       <<: *env
       ios_signing:
@@ -113,7 +113,7 @@ workflows:
     max_build_duration: 60
     working_directory: apps/innovacare-client
     integrations:
-      app_store_connect: InnovaCare App Store Connect
+      app_store_connect: Innovacare App Store Connect
     environment:
       <<: *env
       ios_signing:
