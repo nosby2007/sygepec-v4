@@ -1,4 +1,4 @@
-import { requireBusinessClient, appMode } from "@/lib/auth";
+import { requireBusinessClient, appMode, iosApp } from "@/lib/auth";
 import { ACTIVE_SUBSCRIPTION, BUSINESS_PLANS, money } from "@/lib/billing";
 import { chargeView, getBilling, listClientCharges, paymentsReady } from "@/lib/payments";
 import { getDocument } from "@/lib/firebase";
@@ -35,13 +35,15 @@ export default async function Page({ searchParams }) {
   const locked = FEATURES[params?.upgrade];
   const trialEnds = ent.trialEndsAt ? new Date(ent.trialEndsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null;
   const active = billing && ACTIVE_SUBSCRIPTION.has(billing.status) ? billing : null;
+  // The iOS apps keep payouts, deposits and set-aside here but sell no plan (lib/app-mode.js).
+  const ios = await iosApp();
 
   return (
     <>
       <PageHead kicker="Business workspace" icon="receipt" title="Plan & payments" desc="Get paid online, take booking deposits, keep money aside for taxes, and manage your plan." />
-      {locked && <div className="alert alert-info" style={{ marginBottom: 16 }}><Icon name="lock" size={16} /><span><b>{locked.label}</b> {params.upgrade === "WORKSPACE" ? "needs an active plan. Your data is safe: you can still view and export your books under Accounting." : `is part of the ${planName(locked.plan)} plan. Choose it below to unlock it right away.`}</span></div>}
-      {ent.trial && <div className="alert alert-success" style={{ marginBottom: 16 }}><Icon name="sparkle" size={16} /><span>You are on a free trial with every Premium feature until <b>{trialEnds}</b>. Choose a plan any time; you will not lose anything you set up.</span></div>}
-      {!ent.active && !locked && <div className="alert alert-error" style={{ marginBottom: 16 }}><Icon name="alert" size={16} /><span>Your free trial ended on {trialEnds}. Choose a plan to keep using your workspace. Your books stay available to view and export.</span></div>}
+      {locked && <div className="alert alert-info" style={{ marginBottom: 16 }}><Icon name="lock" size={16} /><span><b>{locked.label}</b> {params.upgrade === "WORKSPACE" ? "needs an active plan. Your data is safe: you can still view and export your books under Accounting." : `is part of the ${planName(locked.plan)} plan.${ios ? "" : " Choose it below to unlock it right away."}`}</span></div>}
+      {ent.trial && <div className="alert alert-success" style={{ marginBottom: 16 }}><Icon name="sparkle" size={16} /><span>You are on a free trial with every Premium feature until <b>{trialEnds}</b>.{ios ? "" : " Choose a plan any time; you will not lose anything you set up."}</span></div>}
+      {!ent.active && !locked && <div className="alert alert-error" style={{ marginBottom: 16 }}><Icon name="alert" size={16} /><span>Your free trial ended on {trialEnds}.{ios ? "" : " Choose a plan to keep using your workspace."} Your books stay available to view and export.</span></div>}
       {notice === "paid" && <div className="alert alert-success" style={{ marginBottom: 16 }}><Icon name="check" size={16} />Payment received. Thank you.</div>}
       {notice === "cancelled" && <div className="alert alert-info" style={{ marginBottom: 16 }}><Icon name="info" size={16} />Payment cancelled. Nothing was charged.</div>}
       {!ready || !stripeConfigured() ? (
@@ -54,10 +56,10 @@ export default async function Page({ searchParams }) {
           </div>
           <div style={{ marginBottom: 16 }}><DepositCard percent={payout?.depositPercent || 0} required={payout?.depositRequired === true} ready={Boolean(payout?.chargesEnabled)} /></div>
           {fees.filter((f) => f.due).map((f) => <div key={f.refId} style={{ marginBottom: 16 }}><PayCard charge={f} notice={notice} /></div>)}
-          <PlanPicker
+          {!ios && <PlanPicker
             plans={Object.entries(BUSINESS_PLANS).map(([key, p]) => ({ key, name: p.name, price: money(p.cents), highlights: PLAN_HIGHLIGHTS[key], suggested: locked?.plan === key }))}
             current={active ? { plan: active.plan, status: active.status, cancelAtPeriodEnd: active.cancelAtPeriodEnd, periodEnd: active.currentPeriodEnd } : null}
-          />
+          />}
           {fees.filter((f) => !f.due && f.status !== "UNPAID").map((f) => (
             <div key={f.refId} className="card mt small"><b>{f.description}</b>: {f.amount}, {f.status === "PAID" ? `paid${f.paidAt ? ` ${f.paidAt.slice(0, 10)}` : ""}` : f.status.toLowerCase()}</div>
           ))}

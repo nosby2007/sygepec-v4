@@ -3,6 +3,7 @@ import Icon from "@/components/Icon";
 import InvoiceRow from "@/components/mobile/InvoiceRow";
 import BillingButton from "@/components/mobile/BillingButton";
 import { money } from "@/lib/billing";
+import { iosApp } from "@/lib/auth";
 import { loadBilling } from "../load";
 
 export const metadata = { title: "Receipts & invoices" };
@@ -31,7 +32,7 @@ export default async function Page() {
           <div className="m-list">{list.map((inv) => <InvoiceRow key={inv.id} inv={inv} />)}</div>
         </section>
       ))}
-      {b.hasCustomer && (
+      {b.hasCustomer && !await iosApp() && (
         <div className="m-card m-gap">
           <h3>Name &amp; address on receipts</h3>
           <p>The name, email and address printed on your invoices. They are kept by Stripe.</p>

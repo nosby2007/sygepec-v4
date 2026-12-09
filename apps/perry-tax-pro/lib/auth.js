@@ -4,7 +4,7 @@ import { serviceToken } from "@/lib/service-identity";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDocument, refreshIdToken } from "@/lib/firebase";
-import { APP_MODES, appFromUserAgent, appSignIn } from "@/lib/app-mode";
+import { APP_MODES, appFromUserAgent, appSignIn, iosAppFromUserAgent } from "@/lib/app-mode";
 import { COOKIE, appMarker, cookieOptions, idleExpired, mfaPending, openSession, sealSession, sessionRevoked } from "@/lib/session-token";
 
 // mfa: "ok", or "verify" / "setup" while the second sign-in step is still owed.
@@ -144,6 +144,11 @@ export async function appMode() {
 // The native app named in the user agent (new installs only), or null in a browser.
 export async function nativeApp() {
   return appFromUserAgent((await headers()).get("user-agent"));
+}
+
+// True inside the iOS apps, where no plan is sold (see iosAppFromUserAgent).
+export async function iosApp() {
+  return iosAppFromUserAgent((await headers()).get("user-agent"));
 }
 
 // Inside the apps a missing session goes to the app's own sign-in screen.

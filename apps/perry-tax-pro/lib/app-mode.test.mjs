@@ -1,8 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WRONG_APP, appAccountMismatch, appForPath, appFromUserAgent } from "./app-mode.js";
+import { WRONG_APP, appAccountMismatch, appForPath, appFromUserAgent, iosAppFromUserAgent } from "./app-mode.js";
 
 const WEBVIEW = "Mozilla/5.0 (Linux; Android 14; SM-X110 Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Safari/537.36";
+const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+
+test("only the iOS apps are told apart from Android and browsers", () => {
+  assert.equal(iosAppFromUserAgent(`${IOS} InnovaCareBusinessApp/1.1`), true);
+  assert.equal(iosAppFromUserAgent(`${IPAD} InnovaCareBusinessApp/1.1`), true, "iPad WebViews report a Mac");
+  assert.equal(iosAppFromUserAgent(`${IOS} InnovaCareClientApp/1.1`), true);
+  assert.equal(iosAppFromUserAgent(`${WEBVIEW} InnovaCareBusinessApp/1.1`), false, "Android keeps plans");
+  assert.equal(iosAppFromUserAgent(IOS), false, "Safari on iPhone is the website");
+  assert.equal(iosAppFromUserAgent(undefined), false);
+});
 
 test("the native apps are told apart by their user agent", () => {
   assert.equal(appFromUserAgent(`${WEBVIEW} InnovaCareBusinessApp/1.1`), "business");
