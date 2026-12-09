@@ -53,7 +53,7 @@ async function fromNativeApp(request) {
 }
 
 // The session work below is only for signed-in areas (the old matcher list).
-const SESSION_PATHS = /^\/(portal|admin|m)(\/|$)|^\/api\/(?!(auth\/logout|auth\/app|cron|public|payments\/confirm|stripe\/webhook))/;
+const SESSION_PATHS = /^\/(portal|admin|m)(\/|$)|^\/api\/(?!(auth\/logout|auth\/app|cron|public|payments\/confirm|stripe\/webhook|iap\/apple\/notifications))/;
 
 export async function proxy(request) {
   // Pages opened on a Firebase Hosting address move to the site's own domain (lib/canonical-host.js).

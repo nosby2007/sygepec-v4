@@ -5,7 +5,10 @@ import BillingButton from "@/components/mobile/BillingButton";
 import { BUSINESS_PLANS, money } from "@/lib/billing";
 import { PLAN_HIGHLIGHTS, PLAN_ORDER } from "@/lib/plans";
 import WebPlansLink from "@/components/mobile/WebPlansLink";
+import ApplePlans from "@/components/mobile/ApplePlans";
 import { iosApp } from "@/lib/auth";
+import { appAccountToken, iapEnabled } from "@/lib/apple-iap";
+import { APPLE_MANAGE_URL, APPLE_PRODUCTS } from "@/lib/apple-iap-shared";
 import { loadBilling, longDate } from "../load";
 
 export const metadata = { title: "My plan" };
@@ -15,22 +18,31 @@ export default async function Page() {
   const b = await loadBilling();
   const s = b.summary;
   const subscribed = ["active", "ending", "past_due"].includes(s.state);
-  // The iOS apps show the plan and let it be stopped, but sell nothing (lib/app-mode.js).
+  // iOS apps: no Stripe plan buttons (lib/app-mode.js). Plans open on the website in Safari,
+  // and, once IOS_IAP is on, can also be bought with Apple In-App Purchase (lib/apple-iap.js).
   if (await iosApp()) {
+    const byApple = subscribed && b.source === "apple";
+    const byWeb = subscribed && !byApple;
+    const iap = iapEnabled() && !byWeb;
     return (
       <main className="m-main">
         <div className="m-head"><Link className="m-back" href="/m/business/billing"><Icon name="back" size={24} /> My plan</Link></div>
         <PlanCard summary={s}>
-          {subscribed && s.state !== "ending" && (
+          {byWeb && s.state !== "ending" && (
             <div className="m-gap">
               <BillingButton body={{ action: "cancelPlan" }} label="Stop renewing" className="m-btn danger" busyLabel="Saving…"
                 confirm={`Cancel your ${s.name} plan? You keep every feature until ${longDate(s.date)}, then it stops renewing.`}
                 ok="Your plan will end at the close of this billing period." />
             </div>
           )}
+          {byApple && <div className="m-gap"><a className="m-btn ghost" href={APPLE_MANAGE_URL} target="_blank" rel="noopener noreferrer">Change or cancel in your Apple Account</a></div>}
         </PlanCard>
-        <WebPlansLink label={subscribed ? "Change plan or card on our website" : "See plans on our website"} />
-        <p className="m-sub">Plans are bought and changed on the InnovaBook website, which opens in Safari.</p>
+        {iap && (
+          <ApplePlans token={appAccountToken(b.session.uid)} current={byApple ? s.plan : null}
+            plans={PLAN_ORDER.map((key) => ({ key, name: BUSINESS_PLANS[key].name, productId: APPLE_PRODUCTS[key], highlights: PLAN_HIGHLIGHTS[key] }))} />
+        )}
+        {!byApple && <WebPlansLink label={byWeb ? "Change plan or card on our website" : iap ? "Or pay on our website" : "See plans on our website"} className={iap ? "m-btn ghost m-gap" : "m-btn m-gap"} />}
+        {!iap && !byApple && <p className="m-sub">Plans are bought and changed on the InnovaBook website, which opens in Safari.</p>}
       </main>
     );
   }
