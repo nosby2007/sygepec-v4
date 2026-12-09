@@ -77,7 +77,7 @@ async function askModel({ system, turns, schema, temperature = 0.6 }) {
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    console.error("InnovAI model error", provider, response.status, data?.error?.status || "");
+    console.error("InnovAI model error", provider, response.status, data?.error?.status || "", String(data?.error?.message || "").slice(0, 300));
     throw new BusinessError("InnovAI is busy. Please try again in a moment.", 502);
   }
   return parse(data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join(""));
