@@ -1,9 +1,9 @@
 # iOS builds for the two InnovaBook Capacitor apps, on Codemagic's cloud Macs.
 # Guide: apps/innovacare-mobile/README.md ("iOS with Codemagic").
 #
-# ios-*-check      No Apple account needed. Compiles the app unsigned and keeps a Simulator
-#                  build (.app zip) as the artifact. Runs on every push to master that
-#                  touches the app, or by hand from the Codemagic dashboard.
+# ios-*-check      No Apple account needed. Compiles the app unsigned and keeps the Simulator
+#                  App.app as the artifact ("Quick launch" opens it in Codemagic App Preview).
+#                  Start it by hand from the Codemagic dashboard (push triggers are not set up).
 # ios-*-testflight Needs the Apple Developer account + the App Store Connect API key added
 #                  in Codemagic (Team settings > Integrations > Developer Portal) under the
 #                  name below. Signs, builds the .ipa and sends it to TestFlight. By hand only.
@@ -23,7 +23,6 @@ definitions:
         xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
           -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | xcpretty
-        cd build/sim/Build/Products/Release-iphonesimulator && zip -qry "$CM_BUILD_DIR/$APP_DIR/App-simulator.zip" App.app
     - name: Build for devices (unsigned, compile check only)
       script: |
         set -o pipefail
@@ -67,7 +66,8 @@ workflows:
         includes: [apps/innovacare-mobile/**, codemagic.yaml]
     scripts: *check_scripts
     artifacts:
-      - App-simulator.zip
+      # The Simulator .app itself: Codemagic offers "Quick launch" (App Preview) for it.
+      - build/sim/Build/Products/Release-iphonesimulator/*.app
       - /tmp/xcodebuild_logs/*.log
 
   ios-client-check:
@@ -85,7 +85,8 @@ workflows:
         includes: [apps/innovacare-client/**, codemagic.yaml]
     scripts: *check_scripts
     artifacts:
-      - App-simulator.zip
+      # The Simulator .app itself: Codemagic offers "Quick launch" (App Preview) for it.
+      - build/sim/Build/Products/Release-iphonesimulator/*.app
       - /tmp/xcodebuild_logs/*.log
 
   ios-business-testflight:
