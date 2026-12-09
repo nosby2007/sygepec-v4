@@ -62,7 +62,7 @@ created on Windows with `npx cap add ios`; Codemagic builds it on its Macs from
 
 | Workflow | Needs | Result |
 |---|---|---|
-| `ios-business-check` / `ios-client-check` | nothing from Apple | unsigned compile check + Simulator build (`App-simulator.zip`); runs on each push to `master` touching the app |
+| `ios-business-check` / `ios-client-check` | nothing from Apple | unsigned compile check + Simulator `App.app` (**Quick launch** on the build opens it in App Preview, in the browser); start it by hand with ▶ |
 | `ios-business-testflight` / `ios-client-testflight` | Apple Developer account + API key | signed `.ipa` sent to TestFlight; started by hand |
 
 ### 1. Connect Codemagic (once)
