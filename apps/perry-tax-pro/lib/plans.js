@@ -68,8 +68,13 @@ const DAY = 86_400_000;
 
 // The plan a business may use right now: a paid plan, the trial (all Premium features),
 // or none (only the plan page and data export).
+// An Apple subscription whose period ended more than APPLE_GRACE_DAYS ago without word from
+// Apple (missed notification) no longer counts; the next notification or restore fixes it.
+const APPLE_GRACE_DAYS = 3;
+const appleLapsed = (billing, nowMs) => billing?.source === "apple" && (!billing.currentPeriodEnd || Date.parse(billing.currentPeriodEnd) + APPLE_GRACE_DAYS * DAY < nowMs);
+
 export function entitlement({ billing, createdAt, nowMs = Date.now() }) {
-  if (billing?.plan && BUSINESS_PLANS[billing.plan] && ACTIVE_SUBSCRIPTION.has(billing.status)) {
+  if (billing?.plan && BUSINESS_PLANS[billing.plan] && ACTIVE_SUBSCRIPTION.has(billing.status) && !appleLapsed(billing, nowMs)) {
     return { plan: billing.plan, trial: false, trialEndsAt: null, active: true, pastDue: billing.status === "past_due" };
   }
   const start = Math.max(Date.parse(createdAt || PLANS_LAUNCHED) || 0, Date.parse(PLANS_LAUNCHED));

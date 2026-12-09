@@ -202,12 +202,16 @@ const businessOnly = (session) => {
   if (session?.role !== "CLIENT" || session.accountType !== "BUSINESS") throw new PaymentError("Business workspace access required.", 403);
 };
 
+// A plan bought in the iOS app is billed by Apple and changed only in the Apple Account.
+const APPLE_BILLED = "Your plan is billed by Apple. Change or cancel it in your Apple Account subscriptions.";
+
 export async function startSubscription(session, plan, app = null) {
   businessOnly(session);
   if (!stripeConfigured()) throw new PaymentError("Online payment is not available yet.", 409);
   const chosen = BUSINESS_PLANS[plan];
   if (!chosen) throw new PaymentError("Choose a plan.");
   const billing = await getBilling(session.uid);
+  if (billing?.source === "apple" && ACTIVE_SUBSCRIPTION.has(billing.status)) throw new PaymentError(APPLE_BILLED, 409);
   if (billing?.subscriptionId && ACTIVE_SUBSCRIPTION.has(billing.status)) {
     // Already subscribed: switch the plan on the same subscription, prorated.
     const sub = await getSubscription(billing.subscriptionId);
@@ -230,6 +234,7 @@ export async function startSubscription(session, plan, app = null) {
 export async function setSubscriptionCancel(session, cancel) {
   businessOnly(session);
   const billing = await getBilling(session.uid);
+  if (billing?.source === "apple") throw new PaymentError(APPLE_BILLED, 409);
   if (!billing?.subscriptionId) throw new PaymentError("There is no subscription to change.", 404);
   await setCancelAtPeriodEnd(billing.subscriptionId, cancel).catch(() => { throw new PaymentError("The subscription could not be changed. Please try again.", 502); });
   return syncBilling(session.uid, billing.subscriptionId);
