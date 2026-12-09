@@ -1,0 +1,48 @@
+/* InnovAI chat bubble: self-contained, so it looks the same on the site, portal and app. */
+.iai { --iai-ink: #0b1f3a; --iai-teal: #0f9b8e; --iai-bg: #ffffff; --iai-soft: #f2f5f8; --iai-text: #14202e; --iai-muted: #637083; --iai-bottom: 20px;
+  position: fixed; right: 18px; bottom: calc(var(--iai-bottom) + env(safe-area-inset-bottom, 0px)); z-index: 60; font-family: inherit; color: var(--iai-text); }
+.iai-app { --iai-bottom: calc(var(--m-tabbar, 64px) + 14px); }
+.m-app:has(.m-fab) .iai-app { --iai-bottom: calc(var(--m-tabbar, 64px) + 90px); }
+.iai-fab { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, var(--iai-teal), var(--iai-ink)); box-shadow: 0 10px 28px rgba(11, 31, 58, .35); transition: transform .15s ease; margin-left: auto; }
+.iai-fab:hover { transform: scale(1.05); }
+.iai-dot { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; background: #e5484d; border: 2px solid #fff; }
+.iai-panel { position: absolute; right: 0; bottom: 72px; width: min(380px, calc(100vw - 24px)); height: min(600px, calc(100dvh - var(--iai-bottom) - 110px));
+  background: var(--iai-bg); border-radius: 22px; box-shadow: 0 24px 60px rgba(11, 31, 58, .28); display: flex; flex-direction: column; overflow: hidden; animation: iai-in .18s ease-out; }
+@keyframes iai-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.iai-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 14px 16px; background: linear-gradient(135deg, var(--iai-ink), #12406a); color: #fff; }
+.iai-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); flex: none; }
+.iai-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.iai-title b { font-size: 15px; } .iai-title span { font-size: 12px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iai-icon { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+.iai-icon:hover { background: rgba(255, 255, 255, .14); }
+.iai-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--iai-soft); }
+.iai-hello p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+.iai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.iai-chips button { border: 1px solid #d7dee6; background: #fff; border-radius: 99px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--iai-text); }
+.iai-msg { max-width: 86%; padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.iai-msg p { margin: 0; } .iai-msg small { display: block; font-size: 11px; font-weight: 700; color: var(--iai-muted); margin-bottom: 2px; }
+.iai-msg.me { align-self: flex-end; background: var(--iai-teal); color: #fff; border-bottom-right-radius: 5px; }
+.iai-msg.bot { align-self: flex-start; background: #fff; border-bottom-left-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.iai-draft { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--iai-soft); }
+.iai-draft button, .iai-human { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d7dee6; background: #fff; border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--iai-text); }
+.iai-human { margin-top: 8px; font-weight: 600; }
+.iai-place { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: var(--iai-soft); color: inherit; text-decoration: none; }
+.iai-place b { font-size: 14px; } .iai-place span { font-size: 12.5px; color: var(--iai-muted); }
+.iai-times { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.iai-times i { font-style: normal; background: #fff; border-radius: 99px; padding: 3px 8px; color: var(--iai-teal); font-weight: 600; font-size: 12px; }
+.iai-note { font-size: 12.5px; color: var(--iai-muted); text-align: center; padding: 4px 8px; }
+.iai-note a { color: var(--iai-teal); font-weight: 600; }
+.iai-error { font-size: 13px; color: #b42318; background: #fef3f2; border-radius: 10px; padding: 8px 10px; }
+.iai-typing { display: flex; gap: 4px; padding: 13px; }
+.iai-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--iai-muted); animation: iai-dot 1s infinite ease-in-out; }
+.iai-typing i:nth-child(2) { animation-delay: .15s; } .iai-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes iai-dot { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+.iai-input { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #e6ebf0; background: #fff; }
+.iai-input input { flex: 1; min-width: 0; border: 1px solid #d7dee6; border-radius: 99px; padding: 10px 14px; font: inherit; font-size: 15px; outline: none; color: var(--iai-text); background: #fff; }
+.iai-input input:focus { border-color: var(--iai-teal); }
+.iai-input button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--iai-teal); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+.iai-input button:disabled { opacity: .45; cursor: default; }
+.iai-foot { margin: 0; padding: 0 12px 10px; font-size: 11px; color: var(--iai-muted); text-align: center; background: #fff; }
+@media (max-width: 480px) { .iai { right: 12px; } .iai-panel { width: calc(100vw - 24px); } }
+@media print { .iai { display: none; } }

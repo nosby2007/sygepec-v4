@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import SurveyPrompt from "@/components/survey/SurveyPrompt";
+import InnovAIBubble from "@/components/InnovAIBubble";
 import { appMode, requireRole } from "@/lib/auth";
 
 export const metadata = { title: "Client Portal", robots: { index: false } };
@@ -34,5 +35,5 @@ const businessLinks = [
 
 export default async function PortalLayout({ children }) {
   const [s, app] = await Promise.all([requireRole("CLIENT"), appMode()]);
-  return <AppShell links={s.accountType === "BUSINESS" ? businessLinks : taxLinks} user={s} app={app}>{children}<SurveyPrompt /></AppShell>;
+  return <AppShell links={s.accountType === "BUSINESS" ? businessLinks : taxLinks} user={s} app={app}>{children}<SurveyPrompt /><InnovAIBubble /></AppShell>;
 }

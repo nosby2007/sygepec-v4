@@ -7,10 +7,11 @@ import { directoryEntries, rankingSignals } from "@/lib/directory";
 import { profileEntry, scoreParts, searchEntries } from "@/lib/directory-shared";
 import { readerProvider } from "@/lib/document-reading";
 import {
-  COACH_SCHEMA, COACH_SYSTEM, CONCIERGE_SCHEMA, DAILY_LIMIT, MAX_MESSAGE, cleanCoachAnswer, cleanConciergeQuery, cleanHistory,
+  ASSISTANT_SCHEMA, COACH_SCHEMA, COACH_SYSTEM, CONCIERGE_SCHEMA, SUPPORT_CATEGORIES, assistantSystem, chatSubject, cleanAssistantAnswer, transcript, DAILY_LIMIT, MAX_MESSAGE, cleanCoachAnswer, cleanConciergeQuery, cleanHistory,
   coachFacts, coachTips, conciergeSystem, fittingServices, fittingSlots, sameCity,
 } from "@/lib/innovai-shared";
 import { formatInZone, zonedParts } from "@/lib/timezone";
+import { CLIENT_HELP, HELP_TOPICS } from "@/lib/help-topics";
 
 // InnovAI runs on the same AI service as document reading (DOCUMENT_READER: Gemini on
 // Vertex AI with the Cloud Run identity, or an OpenAI/Gemini key). Nothing is stored by
@@ -142,7 +143,11 @@ export async function concierge(who, input) {
   const weekday = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
   const q = cleanConciergeQuery(await askModel({ system: conciergeSystem(today, weekday), turns: [{ role: "user", text }], schema: CONCIERGE_SCHEMA, temperature: 0 }), today);
   if (q.note && !q.category && !q.words) return { query: q, reply: q.note, results: [] };
+  return { query: q, ...(await openTimes(q)) };
+}
 
+// Places with open times for a cleaned query, and a one-line summary. Facts only.
+export async function openTimes(q) {
   // Businesses that take bookings, in directory order, of the right type and place.
   const entries = (await directoryEntries()).filter((e) => e.kind === "business" && e.publicBooking);
   // The right type first, then any whose name or tagline matches the words.
@@ -183,5 +188,57 @@ export async function concierge(who, input) {
     : results.length
       ? `I found ${results.length === 1 ? "a place" : "places"} for ${what}, but no open time${when}${q.timeOfDay !== "any" ? ` in the ${q.timeOfDay}` : ""}. Try another day.`
       : `I couldn't find a business on InnovaBook for ${what}${q.city ? ` in ${q.city}` : ""}${q.maxPriceCents ? ` under $${q.maxPriceCents / 100}` : ""} yet. Try fewer details.`;
-  return { query: q, reply, results: [...withTimes, ...results.filter((r) => !r.slots.length)] };
+  return { reply, results: [...withTimes, ...results.filter((r) => !r.slots.length)] };
+}
+
+// ---- The assistant (chat bubble) ------------------------------------------------------
+
+const whoIs = (session) => (!session ? "visitor" : session.role === "CLIENT" && session.accountType === "BUSINESS" ? "business" : "client");
+
+export async function assistant(session, ip, input) {
+  const text = message(input?.message);
+  await allow(session ? `a_${session.uid}` : `ip_${ip}`);
+  const who = whoIs(session);
+  const today = zonedParts(new Date(), "America/New_York").date;
+  const weekday = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
+  let facts = null;
+  if (who === "business") {
+    const o = await coachOverview(session).catch(() => null);
+    if (o?.profile) facts = coachFacts({ profile: o.profile, services: o.g.services, staffCount: (o.g.staff || []).filter((s) => s.active).length, customers: o.g.customers, score: o.score, parts: o.parts, tips: o.tips, signals: o.signals });
+  }
+  const system = assistantSystem({ who, helpTopics: HELP_TOPICS, clientHelp: CLIENT_HELP, facts, today, weekday });
+  const turns = [...cleanHistory(input?.history), { role: "user", text }];
+  const a = cleanAssistantAnswer(await askModel({ system, turns, schema: ASSISTANT_SCHEMA, temperature: 0.4 }), today);
+  if (!a.reply && !a.drafts.length && a.action === "none") throw new BusinessError("InnovAI didn't find an answer. Try asking another way.", 502);
+  if (a.action === "find" && (a.search.category || a.search.words)) {
+    const found = await openTimes(a.search).catch(() => null);
+    if (found) return { ...a, reply: found.reply, results: found.results, signedIn: Boolean(session) };
+  }
+  return { ...a, results: [], signedIn: Boolean(session) };
+}
+
+// A person from our team takes over: the chat becomes a support ticket (with the
+// conversation so far) that the team answers from Admin › Support, and the reply shows in
+// the bubble. Our team is told by email.
+export async function handoff(session, input) {
+  if (!session || session.role !== "CLIENT") throw new BusinessError("Sign in so our team can reply to you here.", 401);
+  const turns = cleanHistory(input?.history);
+  const category = SUPPORT_CATEGORIES.includes(input?.category) ? input.category : whoIs(session) === "business" ? "BUSINESS" : "ACCOUNT";
+  const { createCustomerTicket } = await import("@/lib/support-tickets");
+  const key = /^[A-Za-z0-9_-]{8,64}$/.test(input?.key || "") ? input.key : undefined;
+  const body = `${transcript(turns) || "The customer asked to talk to a person."}\n\n— Sent from the InnovAI chat${input?.page ? ` on ${String(input.page).slice(0, 120)}` : ""}.`;
+  const made = await createCustomerTicket(session, { category, subject: chatSubject(turns), body, idempotencyKey: key }, crypto.randomUUID());
+  if (!made.replayed) alertTeam(made.id, session, turns).catch(() => null);
+  return { ticketId: made.id };
+}
+
+async function alertTeam(ticketId, session, turns) {
+  const [{ getSiteSettings }, { sendEmail, mailerConfigured }] = await Promise.all([import("@/lib/cms"), import("@/lib/mailer")]);
+  const to = (process.env.SUPPORT_ALERT_EMAIL || (await getSiteSettings())?.email || "").trim();
+  if (!to || !mailerConfigured()) return;
+  const site = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
+  await sendEmail({
+    to, subject: `Live chat waiting: ${chatSubject(turns).replace(/^Live chat: /, "")}`,
+    text: `${session.name || "A customer"} asked to talk to a person in the InnovAI chat.\n\nReply here: ${site}/admin/support/tickets/${ticketId}\n\n${transcript(turns)}`,
+  });
 }
