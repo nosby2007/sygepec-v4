@@ -28,7 +28,7 @@ const ACTIONS = {
   taxRates: (s, b) => setTaxRates(s, b),
   invoiceLink: (s, b) => invoicePayLink(s, b.invoiceId, b.serviceId),
   serviceRate: (s, b) => setServiceRate(s, b.serviceId, b.percent),
-  deposit: (s, b) => setDeposit(s, b.percent),
+  deposit: (s, b) => setDeposit(s, b.percent, b.required),
 };
 
 export async function POST(req) {

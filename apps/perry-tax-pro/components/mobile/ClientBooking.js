@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import SlotChooser from "@/components/mobile/SlotChooser";
@@ -17,7 +17,11 @@ export default function ClientBooking({ slug, business, services, staff, presele
   const [f, setF] = useState({ phone: "", notes: "", smsConsent: false });
   const [startedAt] = useState(() => Date.now());
   const [state, setState] = useState({});
-  const [deposit, setDeposit] = useState(0);
+  const [deposit, setDepositCents] = useState(0);
+  const [required, setRequired] = useState(false);
+  const [payNow, setPayNow] = useState(true);
+  const setDeposit = useCallback((cents, must) => { setDepositCents(cents); setRequired(must); }, []);
+  const paying = deposit > 0 && (required || payNow);
   const service = services.find((s) => s.id === serviceId);
   const team = staff.filter((p) => !p.serviceIds.length || p.serviceIds.includes(serviceId));
 
@@ -25,7 +29,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
     tap();
     setState({ busy: true });
     try {
-      const done = await api("/api/client/bookings", { body: { slug, serviceId, staffId: staffId || null, start: slot.start, ...f, startedAt } });
+      const done = await api("/api/client/bookings", { body: { slug, serviceId, staffId: staffId || null, start: slot.start, ...f, startedAt, payDeposit: paying } });
       // A deposit: the time is held while the client pays on the secure payment page.
       if (done.depositUrl) {
         setState({ paying: done });
@@ -104,11 +108,17 @@ export default function ClientBooking({ slug, business, services, staff, presele
 
       <div className="m-card">
         <div className="m-line" style={{ paddingTop: 0 }}><span>{service?.name}</span><b>{dollars(service?.priceCents)}</b></div>
-        {deposit > 0 && <div className="m-line"><span>Deposit to book</span><b>{dollars(deposit)}</b></div>}
+        {deposit > 0 && !required && (
+          <div className="m-pay-choice" role="radiogroup" aria-label="How do you want to pay?">
+            <button type="button" role="radio" aria-checked={payNow} onClick={() => setPayNow(true)}><b>Pay {dollars(deposit)} now</b><span>Your time is guaranteed. It counts toward the price.</span></button>
+            <button type="button" role="radio" aria-checked={!payNow} onClick={() => setPayNow(false)}><b>Pay at the visit</b><span>Nothing to pay today.</span></button>
+          </div>
+        )}
+        {deposit > 0 && required && <div className="m-line"><span>Deposit to book</span><b>{dollars(deposit)}</b></div>}
         <div className="m-line" style={{ borderBottom: 0 }}><span>When</span><b>{slot ? `${formatInZone(slot.start, slot.zone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Pick a time"}</b></div>
         {state.error && <div className="m-alert">{state.error}</div>}
-        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : deposit > 0 ? `Book and pay ${dollars(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {deposit > 0 ? `You pay the ${dollars(deposit)} deposit now by card, Apple Pay, Google Pay or Cash App Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
+        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : paying ? `Book and pay ${dollars(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {paying ? `You pay the ${dollars(deposit)} deposit now by card, Apple Pay, Google Pay or Cash App Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
       </div>
     </>
   );

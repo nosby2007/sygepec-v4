@@ -98,16 +98,18 @@ export function ReserveCard({ reserve }) {
 }
 
 // Part of the price clients pay when they book online, so no-shows cost less.
-export function DepositCard({ percent: saved, ready }) {
+export function DepositCard({ percent: saved, required: savedRequired = false, ready }) {
   const router = useRouter();
   const [percent, setPercent] = useState(String(saved || 0));
+  const [required, setRequired] = useState(Boolean(savedRequired));
   const [state, setState] = useState({});
-  const save = async (value) => {
+  const save = async (value, must = required) => {
     setState({ busy: true });
     try {
-      const { depositPercent } = await post({ action: "deposit", percent: value });
+      const { depositPercent, depositRequired } = await post({ action: "deposit", percent: value, required: must });
       setPercent(String(depositPercent));
-      setState({ ok: depositPercent ? `Clients now pay ${depositPercent}% when they book online.` : "No deposit: clients pay at your business." });
+      setRequired(Boolean(depositRequired));
+      setState({ ok: !depositPercent ? "No deposit: clients pay at your business." : depositRequired ? `Every online booking now pays ${depositPercent}% up front.` : `Clients can pay ${depositPercent}% up front, or choose to pay at the visit.` });
       router.refresh();
     } catch (error) {
       setState({ error: error.message });
@@ -123,6 +125,12 @@ export function DepositCard({ percent: saved, ready }) {
           <button key={p} type="button" className={`btn btn-sm ${Number(percent) === p ? "btn-primary" : "btn-ghost"}`} disabled={state.busy || (!ready && p > 0)} onClick={() => save(p)}>{p === 0 ? "No deposit" : p === 100 ? "Full price" : `${p}%`}</button>
         ))}
       </div>
+      {Number(percent) > 0 && (
+        <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={required} disabled={state.busy} onChange={(e) => save(Number(percent), e.target.checked)} />
+          <span>Make it required. Off (recommended): clients may choose to pay at the visit, so nobody is turned away.</span>
+        </label>
+      )}
       {state.error && <div className="alert alert-error"><Icon name="alert" size={16} />{state.error}</div>}
       {state.ok && <div className="alert alert-success"><Icon name="check" size={16} />{state.ok}</div>}
     </div>

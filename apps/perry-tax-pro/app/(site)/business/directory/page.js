@@ -4,7 +4,7 @@ import { Empty } from "@/components/ui";
 import { CategoryTiles, CollectionCards, DirectorySearch, EntryGrid, FeaturedRow, JsonLd, OwnerCallout, absolute } from "@/components/Directory";
 import { directoryEntries } from "@/lib/directory";
 import { activeCollections } from "@/lib/directory-promo";
-import { HOME_CITY, categoryForQuery, categoryOf, cityLabel, directoryIndex, isCategory, searchEntries } from "@/lib/directory-shared";
+import { HOME_CITY, categoryForQuery, categoryOf, cityLabel, directoryIndex, isCategory, orderForQuery, searchEntries } from "@/lib/directory-shared";
 
 const TITLE = "Perry, GA business directory: find and book local businesses";
 const DESCRIPTION = "Find local businesses in Perry, Warner Robins and Middle Georgia: hair braiding, barbers, nails, tax, home services and more. Book online where available.";
@@ -33,7 +33,7 @@ export default async function DirectoryPage({ searchParams }) {
   const searching = Boolean(q || city || category);
 
   if (searching) {
-    const results = searchEntries(all, { q, city, category });
+    const results = orderForQuery(searchEntries(all, { q, city, category }), q);
     // "braids" in Perry -> point to the indexed page for that pair when it exists.
     const suggested = categoryForQuery(q) || category;
     const pair = suggested && index.pairs.find((p) => p.category === suggested && p.city === (city || HOME_CITY.slug));

@@ -35,7 +35,7 @@ export function depositCents(percent, priceCents, chargesEnabled) {
 export async function depositPlan(businessId, priceCents) {
   const payout = await getPayout(businessId).catch(() => null);
   const cents = depositCents(payout?.depositPercent, priceCents, payout?.chargesEnabled && payout?.stripeAccountId);
-  return cents ? { cents, percent: depositPercentOf(payout.depositPercent), payout } : null;
+  return cents ? { cents, percent: depositPercentOf(payout.depositPercent), required: payout.depositRequired === true, payout } : null;
 }
 
 // The payment page for a booking just saved. app: "client" when booked in the app, so
@@ -117,6 +117,15 @@ export async function refundDeposit(bookingId) {
     amountCents: deposit.amountCents, date: now.toISOString().slice(0, 10), description: "Booking deposit refunded", createdAt: now.toISOString(),
   }, token, { createOnly: true }).catch(() => null);
   return { refundedCents: deposit.amountCents };
+}
+
+// The client chose to pay everything at the visit (optional deposit): kept so the owner
+// sees it on the booking. Nothing is charged.
+export async function depositSkipped({ bookingId, booking, plan }) {
+  await setDocument(`bizDeposits/${bookingId}`, {
+    tenantId: TAX_TENANT, businessId: booking.businessId, bookingId, amountCents: plan.cents, priceCents: booking.priceCents,
+    status: "SKIPPED", createdAt: new Date().toISOString(),
+  }, await serviceToken());
 }
 
 // One business's deposits by booking id, for the owner's calendar. The caller has

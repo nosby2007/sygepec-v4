@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  categoryFaq, categoryForQuery, citySlug, cityLabel, collectionActive, collectionEntries, directoryIndex, displayCity, featuredActive, isNewEntry,
+  categoryFaq, categoryForQuery, entryScore, orderForQuery, citySlug, cityLabel, collectionActive, collectionEntries, directoryIndex, displayCity, featuredActive, isNewEntry,
   lastMonthKey, listingEntry, mergeEntries, monthKey, parseClaim, parseCollection, parseListing, profileEntry, promoKeyValid, rankEntries, searchEntries, slugify, withBadges,
 } from "./directory-shared.js";
 
@@ -34,6 +34,34 @@ test("search needs every word and honours city and category filters", () => {
 test("booking businesses rank first, unclaimed listings last", () => {
   const ranked = rankEntries(mergeEntries([profile({ name: "Zed", publicBooking: false }), profile({ businessId: "u2", name: "Yan" })], [listing({ name: "Abe" })]));
   assert.deepEqual(ranked.map((e) => e.name), ["Yan", "Zed", "Abe"]);
+});
+
+test("the score rewards reviews, recent bookings and a complete page, not one lucky review", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const old = "2025-01-01T00:00:00Z";
+  const a = profileEntry(profile({ businessId: "a", name: "A", createdAt: old }));
+  const b = profileEntry(profile({ businessId: "b", name: "B", createdAt: old }));
+  const c = profileEntry(profile({ businessId: "c", name: "C", createdAt: old }));
+  const ranked = rankEntries([a, b, c], {
+    b_a: { reviews: 1, rating: 5 },
+    b_b: { reviews: 30, rating: 4.8, bookings90: 40 },
+    b_c: { reviews: 0, bookings90: 0 },
+  }, now);
+  assert.deepEqual(ranked.map((e) => e.name), ["B", "A", "C"]);
+  assert.ok(ranked.every((e) => e.score >= 0 && e.score <= 100));
+  // Fewer, worse reviews never beat more, better ones.
+  assert.ok(entryScore(a, { reviews: 10, rating: 3 }, now) < entryScore(a, { reviews: 10, rating: 4.9 }, now));
+  // A new business gets a fading boost.
+  const fresh = profileEntry(profile({ createdAt: "2026-12-07T12:00:00Z" }));
+  assert.ok(entryScore(fresh, {}, now) > entryScore(c, {}, now));
+  // Taking bookings online beats an unclaimed listing with the same facts.
+  assert.ok(entryScore(c, {}, now) > entryScore(listingEntry(listing({ createdAt: old })), {}, now));
+});
+
+test("a search that names a type lists that type first", () => {
+  const entries = mergeEntries([profile({ name: "Glam" })], [listing({ name: "Barbers" })]);
+  assert.deepEqual(orderForQuery(entries, "barber near me").map((e) => e.name), ["Barbers", "Glam"]);
+  assert.deepEqual(orderForQuery(entries, "").map((e) => e.name), entries.map((e) => e.name));
 });
 
 test("a claimed listing is shown once, as the business workspace", () => {

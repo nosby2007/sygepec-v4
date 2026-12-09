@@ -179,7 +179,7 @@ function BookingSheet({ booking: b, timeZone, onClose, onChanged }) {
         {b.phone && <a className="m-icon-btn" href={`sms:${b.phone}`} aria-label="Text"><Icon name="chat" size={18} /></a>}
       </div>
       <div className="m-line"><b>{b.service}</b><b>{money(b.price_cents)}</b></div>
-            {b.deposit && <div className="m-line"><span>Deposit</span><b style={{ color: b.deposit.status === "PAID" ? "var(--green)" : "var(--muted)" }}>{money(b.deposit.cents)} {b.deposit.status === "PAID" ? "paid" : b.deposit.status === "DUE" ? "waiting for payment" : "not paid"}</b></div>}
+            {b.deposit && <div className="m-line"><span>Deposit</span><b style={{ color: b.deposit.status === "PAID" ? "var(--green)" : "var(--muted)" }}>{b.deposit.status === "SKIPPED" ? "Paying at the visit" : `${money(b.deposit.cents)} ${b.deposit.status === "PAID" ? "paid" : b.deposit.status === "DUE" ? "waiting for payment" : b.deposit.status === "REFUNDED" ? "refunded" : "not paid"}`}</b></div>}
       <div className="m-line"><span>{clock(b.minute)} – {clock(b.minute + b.duration_minutes)} · {b.duration_minutes} min</span><span>{b.staff_name || "Any staff"}</span></div>
       {b.notes && <div className="m-line"><span>Notes</span><span className="m-right">{b.notes}</span></div>}
       <div className="m-line"><span>Booked</span><span>{b.source === "OWNER" ? "by you" : "online"}</span></div>
