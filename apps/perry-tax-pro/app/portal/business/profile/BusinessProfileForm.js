@@ -113,6 +113,11 @@ export default function BusinessProfileForm({ initial, prefill = null, smsAlerts
             <div className="field"><label htmlFor="bp-city">City</label><input id="bp-city" className="input" maxLength={80} value={p.city} onChange={set("city")} /></div>
             <div className="field"><label htmlFor="bp-state">State / ZIP</label><div className="row nowrap"><input id="bp-state" className="input" style={{ width: 70 }} maxLength={2} value={p.state} onChange={set("state")} /><input aria-label="ZIP" className="input" maxLength={10} value={p.zip} onChange={set("zip")} /></div></div>
             <div className="field full"><label htmlFor="bp-web">Website (https://)</label><input id="bp-web" className="input" maxLength={200} value={p.website} onChange={set("website")} /></div>
+            <div className="field full">
+              <label htmlFor="bp-google">Google review link (https://)</label>
+              <input id="bp-google" className="input" maxLength={200} placeholder="https://g.page/r/…/review" value={p.booking.googleReviewUrl || ""} onChange={(e) => setRule("googleReviewUrl", e.target.value)} />
+              <span className="hint">In Google Business Profile, choose “Ask for reviews” and paste the link. Clients get it in the thank-you email after checkout.</span>
+            </div>
           </div>
           <div className="row">
             <div className="stack-sm" style={{ alignItems: "flex-start" }}>

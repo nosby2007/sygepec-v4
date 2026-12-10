@@ -1,9 +1,14 @@
 import "server-only";
 import crypto from "node:crypto";
 import { BusinessError, changeOwnerBooking } from "@/lib/business-booking";
-import { saveCustomer } from "@/lib/business-growth";
+import { requestFeedback, saveCustomer } from "@/lib/business-growth";
+import { emailForBusiness, pushToClient, textForBusiness } from "@/lib/business-notify";
+import { thankYouMessage } from "@/lib/business-notify-shared";
 import { ConnectError, invoicePayLink } from "@/lib/connect";
-import { getDocument, queryCollection, setDocument, TAX_TENANT } from "@/lib/firebase";
+import { getDocument, patchFields, queryCollection, setDocument, TAX_TENANT } from "@/lib/firebase";
+import { serviceToken } from "@/lib/service-identity";
+
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 import { cleanText, safeId } from "@/lib/security";
 import { checkoutTotal } from "@/lib/checkout-math";
 
@@ -98,7 +103,34 @@ export async function runCheckout(session, input) {
     result = { method: c.method, recorded: true, totalCents: c.totals.total };
   }
 
-  // The visit happened: close the booking it came from.
-  if (c.bookingId) await changeOwnerBooking(session, c.bookingId, "complete").catch(() => null);
+  // The visit happened: close the booking it came from, then thank the client.
+  if (c.bookingId) {
+    await changeOwnerBooking(session, c.bookingId, "complete").catch(() => null);
+    result.thanked = await thankCustomer(session, c.bookingId);
+  }
   return result;
+}
+
+// Thank-you right after checkout, with the review links (InnovaBook, and Google when the
+// owner set it): email, text if the client agreed to texts, and the InnovaBook app. The
+// booking is marked so the scheduled "How was your visit?" email does not ask again.
+// Never breaks the checkout: returns the channels that went out, or [].
+async function thankCustomer(session, bookingId) {
+  try {
+    const booking = await getDocument(`bizBookings/${bookingId}`, session.idToken).catch(() => null);
+    if (!booking || booking.status !== "COMPLETED" || booking.feedbackRequestedAt) return [];
+    const profile = await getDocument(`bizProfiles/${session.uid}`, session.idToken).catch(() => null);
+    const { url } = await requestFeedback(session, bookingId);
+    const m = thankYouMessage(booking, profile, { feedbackUrl: url, site: SITE });
+    const sent = [];
+    if (await emailForBusiness(profile, { to: booking.customerEmail, subject: m.subject, text: m.text, html: m.html })) sent.push("email");
+    if (await textForBusiness(profile, { to: booking.customerPhone, body: m.sms })) sent.push("text");
+    await pushToClient(bookingId, { title: m.subject, body: "Tap to rate your visit.", link: "/m/client/bookings" }).catch(() => null);
+    const token = await serviceToken().catch(() => null);
+    if (token) await patchFields(`bizBookings/${bookingId}`, { feedbackRequestedAt: new Date().toISOString() }, token).catch(() => null);
+    return sent;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "checkout.thank_you.failed", error: String(error?.message || error).slice(0, 200) }));
+    return [];
+  }
 }
