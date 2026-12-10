@@ -39,6 +39,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>InnovaBook uses your location only when you tap Near me, to list the closest businesses first. It is not saved to your account.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos for your business profile, services and documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { getFirebaseSession } from "@/lib/auth";
-import { publicServices, publishedBusinesses } from "@/lib/business-booking";
+import { fillMissingPosition, publicServices, publishedBusinesses } from "@/lib/business-booking";
 import { publicFeedback } from "@/lib/business-growth";
 import { mediaUrl } from "@/lib/business-display";
 import { cookies, headers } from "next/headers";
 import { averageRating, exploreCountry, searchBusinesses } from "@/lib/client-app";
 import { countryFromLanguages, placeLine } from "@/lib/regions";
 import CountryPicker from "@/components/mobile/CountryPicker";
+import NearMe from "@/components/mobile/NearMe";
+import { formatDistance, parseNear, sortByDistance } from "@/lib/geo";
 import { nextClientBooking } from "@/lib/client-bookings";
 import { listFavorites } from "@/lib/client-favorites";
 import { formatInZone } from "@/lib/timezone";
@@ -24,7 +26,11 @@ export default async function Page({ searchParams }) {
   const [session, all, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
   // Businesses of the person's country first: their saved choice, else their browser's.
   const place = exploreCountry(all, { chosen: jar.get("ib_country")?.value, detected: countryFromLanguages(head.get("accept-language")) });
-  const listed = await Promise.all(place.businesses.slice(0, 60).map(async (b) => {
+  // "Near me": the position the browser keeps (about 1 km), nearest first (lib/geo.js).
+  const near = parseNear(jar.get("ib_near")?.value);
+  const unit = place.country === "ALL" ? countryFromLanguages(head.get("accept-language")) || "US" : place.country;
+  fillMissingPosition(all).catch(() => null);
+  const listed = await Promise.all(sortByDistance(place.businesses, near).slice(0, 60).map(async (b) => {
     const [services, reviews] = await Promise.all([publicServices(b.businessId).catch(() => []), publicFeedback(b.businessId).catch(() => [])]);
     return { ...b, services: services.map((s) => s.name), rating: averageRating(reviews), reviews: reviews.length };
   }));
@@ -46,7 +52,10 @@ export default async function Page({ searchParams }) {
         {session ? <Bell app="client" /> : <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
       </div>
       <form role="search" className="m-search"><Icon name="search" size={20} /><input type="search" name="q" defaultValue={q} placeholder="Service, business or city" aria-label="Search businesses" /></form>
-      {place.options.length > 1 || place.country !== "ALL" ? <CountryPicker value={place.country} options={place.options} q={q} /> : null}
+      <div className="m-explore-tools">
+        {place.options.length > 1 || place.country !== "ALL" ? <CountryPicker value={place.country} options={place.options} q={q} /> : null}
+        <NearMe active={Boolean(near)} />
+      </div>
       <Link href="/m/client/innovai" className="m-ai-ask"><Icon name="sparkle" size={18} /> Ask InnovAI: &ldquo;braids Saturday morning near me&rdquo;</Link>
 
       {next && !q && (
@@ -90,7 +99,7 @@ export default async function Page({ searchParams }) {
             </div>
             <div className="m-shop-text">
               <b>{b.name}</b>
-              <span>{[b.tagline, placeLine(b.city, b.region, b.country)].filter(Boolean).join(" · ") || b.services.slice(0, 3).join(" · ")}</span>
+              <span>{[b.distanceKm != null ? formatDistance(b.distanceKm, unit) : "", b.tagline, placeLine(b.city, b.region, b.country)].filter(Boolean).join(" · ") || b.services.slice(0, 3).join(" · ")}</span>
             </div>
             {b.publicBooking && <span className="m-btn small teal">Book</span>}
           </div>

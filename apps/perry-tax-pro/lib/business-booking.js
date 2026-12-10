@@ -16,6 +16,7 @@ import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { COUNTRIES, countryCode, countryOf, normalizePhone, placeCode, regionsOf, taxIdValid } from "@/lib/regions";
+import { cleanPoint, geocode, geoKey, positionFor } from "@/lib/geo";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
 import { depositPlan, depositSkipped, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
@@ -141,11 +142,15 @@ export async function saveProfile(session, input) {
   }
   const current = await getOwnProfile(session);
   const now = new Date().toISOString();
+  // Where the business is, for "near me" in Explore (lib/geo.js); looked up again only
+  // when the address changed.
+  const geo = await positionFor(profile, current).catch(() => null);
   const doc = {
     tenantId: TAX_TENANT,
     businessId: session.uid,
     ownerUid: session.uid,
     ...profile,
+    booking: { ...profile.booking, ...(geo ? { geo } : {}) },
     logoPath: current?.logoPath || null,
     coverPath: current?.coverPath || null,
     createdAt: current?.createdAt || now,
@@ -282,8 +287,30 @@ export async function publishedBusinesses() {
   return rows
     // state is the short place code lists show (lib/regions.js placeCode): the US state,
     // the Canadian province, else the country code, so "Abu Dhabi, AZ" never reads as Arizona.
-    .map(({ id, name, slug, tagline, category, city, state, booking, logoPath, coverPath, publicBooking, createdAt, updatedAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: placeCode(state, booking?.country), country: countryOf(booking?.country), region: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null, updatedAt: updatedAt || null }))
+    .map(({ id, name, slug, tagline, category, address, city, state, zip, booking, logoPath, coverPath, publicBooking, createdAt, updatedAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: placeCode(state, booking?.country), country: countryOf(booking?.country), region: state || "", geo: cleanPoint(booking?.geo), geoKey: booking?.geo?.key || "", address: address || "", zip: zip || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null, updatedAt: updatedAt || null }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Businesses saved before positions existed (or whose lookup failed) get one, a single
+// business per call and at most one lookup per ~1.5 s per instance (the map's fair use).
+// Explore calls it without waiting; nothing changes for the visitor if it fails.
+const geoTried = new Map();
+let lastGeoAt = 0;
+export async function fillMissingPosition(businesses, nowMs = Date.now()) {
+  if (nowMs - lastGeoAt < 1500) return false;
+  const next = businesses.find((b) => b.city && (!b.geo || !b.geoKey) && (geoTried.get(b.businessId) || 0) < nowMs - 6 * 3_600_000);
+  if (!next) return false;
+  lastGeoAt = nowMs;
+  geoTried.set(next.businessId, nowMs);
+  const token = await serviceToken().catch(() => null);
+  if (!token) return false;
+  const path = `bizProfiles/${next.businessId}`;
+  const current = await getDocument(path, token).catch(() => null);
+  if (!current || current.booking?.geo?.key === geoKey(current)) return false;
+  const geo = await geocode(current);
+  if (!geo) return false;
+  await commitWrites([replaceWrite(path, { ...stripMeta(current), booking: { ...current.booking, geo } }, current.updateTime)], token).catch(() => null);
+  return true;
 }
 
 export async function resolveBusiness(slugInput) {
