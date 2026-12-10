@@ -7,6 +7,17 @@
 # ios-*-testflight Needs the Apple Developer account + the App Store Connect API key added
 #                  in Codemagic (Team settings > Integrations > Developer Portal) under the
 #                  name below. Signs, builds the .ipa and sends it to TestFlight. By hand only.
+#
+# android-*-check  No Google account needed. Builds a debug .apk you can install on a phone.
+#                  Runs on pushes to master that touch the app, or by hand.
+# android-*-play   Needs, in Codemagic (Team settings):
+#                  - Code signing identities > Android keystores: the upload key, named
+#                    "innovabook_upload" (the same .jks for both apps is fine);
+#                  - Global variables, group "google_play": GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+#                    = the JSON key of a Google Cloud service account invited in the Play Console.
+#                  Signs the .aab and uploads it as a draft to the Play "internal" track. By hand.
+#                  Google requires the very first .aab of each app to be uploaded by hand in
+#                  the Play Console; after that, Codemagic does every upload.
 
 definitions:
   env: &env
@@ -49,6 +60,38 @@ definitions:
     app_store_connect:
       auth: integration
       submit_to_testflight: true
+  android_env: &android_env
+    node: 22
+    java: 21
+  android_check_scripts: &android_check_scripts
+    - name: Install
+      script: npm ci
+    - name: Copy web assets and config into the Android project
+      script: npx cap sync android
+    - name: Build the debug .apk
+      script: cd android && chmod +x gradlew && ./gradlew assembleDebug
+  android_play_scripts: &android_play_scripts
+    - name: Install
+      script: npm ci
+    - name: Copy web assets and config into the Android project
+      script: npx cap sync android
+    - name: Build the signed .aab
+      script: |
+        # Next version code = one above what Google Play already has (never below 6).
+        LATEST=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME" 2>/dev/null || true)
+        CODE=$(( ${LATEST:-0} + 1 ))
+        if [ "$CODE" -lt 6 ]; then CODE=6; fi
+        cd android && chmod +x gradlew
+        ./gradlew bundleRelease -PversionCode=$CODE -PversionName="1.4.$CODE"
+  android_check_artifacts: &android_check_artifacts
+    - android/app/build/outputs/apk/debug/*.apk
+  android_play_artifacts: &android_play_artifacts
+    - android/app/build/outputs/bundle/release/*.aab
+  play_publishing: &play_publishing
+    google_play:
+      credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+      track: internal
+      submit_as_draft: true
 
 workflows:
   ios-business-check:
@@ -124,3 +167,63 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing: *testflight_publishing
+
+  android-business-check:
+    name: InnovaBook Business, Android check (debug .apk)
+    instance_type: linux_x2
+    max_build_duration: 30
+    working_directory: apps/innovacare-mobile
+    environment: *android_env
+    triggering: *check_triggers
+    when:
+      changeset:
+        includes: [apps/innovacare-mobile/**, codemagic.yaml]
+    scripts: *android_check_scripts
+    artifacts: *android_check_artifacts
+
+  android-client-check:
+    name: InnovaBook client, Android check (debug .apk)
+    instance_type: linux_x2
+    max_build_duration: 30
+    working_directory: apps/innovacare-client
+    environment: *android_env
+    triggering: *check_triggers
+    when:
+      changeset:
+        includes: [apps/innovacare-client/**, codemagic.yaml]
+    scripts: *android_check_scripts
+    artifacts: *android_check_artifacts
+
+  android-business-play:
+    name: InnovaBook Business, Google Play (internal)
+    instance_type: linux_x2
+    max_build_duration: 45
+    working_directory: apps/innovacare-mobile
+    environment:
+      <<: *android_env
+      android_signing:
+        - innovabook_upload
+      groups:
+        - google_play
+      vars:
+        PACKAGE_NAME: com.innovabook.business
+    scripts: *android_play_scripts
+    artifacts: *android_play_artifacts
+    publishing: *play_publishing
+
+  android-client-play:
+    name: InnovaBook client, Google Play (internal)
+    instance_type: linux_x2
+    max_build_duration: 45
+    working_directory: apps/innovacare-client
+    environment:
+      <<: *android_env
+      android_signing:
+        - innovabook_upload
+      groups:
+        - google_play
+      vars:
+        PACKAGE_NAME: com.innovabook.app
+    scripts: *android_play_scripts
+    artifacts: *android_play_artifacts
+    publishing: *play_publishing

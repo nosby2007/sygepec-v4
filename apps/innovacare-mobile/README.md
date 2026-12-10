@@ -52,7 +52,28 @@ set JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Temp\jtmp
 2. In Android Studio: **Build › Generate Signed App Bundle**, choose the key, release.
 3. In the Play Console: create the app, fill in the store listing, privacy policy
    (`/privacy`), data safety form, then upload the `.aab` to internal testing first.
-4. Raise `versionCode` in `android/app/build.gradle` for every upload.
+4. Raise `versionCode` in `android/app/build.gradle` for every upload you make by hand.
+
+### Google Play with Codemagic
+
+`codemagic.yaml` has `android-business-play` and `android-client-play`. Each one signs the
+`.aab` with the upload key and sends it as a draft to the Play **internal** track. The
+version code is set automatically (one above what Play already has).
+
+One-time setup:
+1. Codemagic › Team settings › Code signing identities › Android keystores: upload the
+   `.jks`, with the reference name `innovabook_upload`, plus its passwords and alias.
+2. Google Cloud (project of your choice) › IAM › Service accounts: create one, then add a
+   JSON key. In the Play Console › Users and permissions, invite its e-mail with the
+   release permissions for both apps.
+3. Codemagic › Team settings › Global variables: group `google_play`, variable
+   `GCLOUD_SERVICE_ACCOUNT_CREDENTIALS` = the full JSON key, marked Secret.
+4. Google wants the first `.aab` of each app uploaded by hand: run the workflow once,
+   download the `.aab` from the build's artifacts and upload it in the Play Console.
+   Every later upload goes through Codemagic.
+
+`android-business-check` / `android-client-check` need no account: they build a debug
+`.apk` you can install on an Android phone.
 
 ## iOS with Codemagic (cloud Mac, no Mac needed)
 
