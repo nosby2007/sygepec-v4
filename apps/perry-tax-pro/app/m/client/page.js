@@ -3,7 +3,10 @@ import { getFirebaseSession } from "@/lib/auth";
 import { publicServices, publishedBusinesses } from "@/lib/business-booking";
 import { publicFeedback } from "@/lib/business-growth";
 import { mediaUrl } from "@/lib/business-display";
-import { averageRating, searchBusinesses } from "@/lib/client-app";
+import { cookies, headers } from "next/headers";
+import { averageRating, exploreCountry, searchBusinesses } from "@/lib/client-app";
+import { countryFromLanguages, placeLine } from "@/lib/regions";
+import CountryPicker from "@/components/mobile/CountryPicker";
 import { nextClientBooking } from "@/lib/client-bookings";
 import { listFavorites } from "@/lib/client-favorites";
 import { formatInZone } from "@/lib/timezone";
@@ -18,8 +21,10 @@ export const dynamic = "force-dynamic";
 // service or city. Open to everyone so new clients can look around before signing up.
 export default async function Page({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const [session, all] = await Promise.all([getFirebaseSession(), publishedBusinesses()]);
-  const listed = await Promise.all(all.slice(0, 60).map(async (b) => {
+  const [session, all, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
+  // Businesses of the person's country first: their saved choice, else their browser's.
+  const place = exploreCountry(all, { chosen: jar.get("ib_country")?.value, detected: countryFromLanguages(head.get("accept-language")) });
+  const listed = await Promise.all(place.businesses.slice(0, 60).map(async (b) => {
     const [services, reviews] = await Promise.all([publicServices(b.businessId).catch(() => []), publicFeedback(b.businessId).catch(() => [])]);
     return { ...b, services: services.map((s) => s.name), rating: averageRating(reviews), reviews: reviews.length };
   }));
@@ -28,7 +33,8 @@ export default async function Page({ searchParams }) {
     ? await Promise.all([nextClientBooking(session).catch(() => null), listFavorites(session).catch(() => [])])
     : [null, []];
   // Saved businesses that are still listed, newest saved first.
-  const saved = favorites.map((f) => listed.find((b) => b.businessId === f.businessId)).filter(Boolean);
+  // Saved ones show whatever country Explore is set to.
+  const saved = favorites.map((f) => all.find((b) => b.businessId === f.businessId)).filter(Boolean);
 
   return (
     <main className="m-main">
@@ -40,6 +46,7 @@ export default async function Page({ searchParams }) {
         {session ? <Bell app="client" /> : <Link className="m-btn small" href="/m/login?next=/m/client">Sign in</Link>}
       </div>
       <form role="search" className="m-search"><Icon name="search" size={20} /><input type="search" name="q" defaultValue={q} placeholder="Service, business or city" aria-label="Search businesses" /></form>
+      {place.options.length > 1 || place.country !== "ALL" ? <CountryPicker value={place.country} options={place.options} q={q} /> : null}
       <Link href="/m/client/innovai" className="m-ai-ask"><Icon name="sparkle" size={18} /> Ask InnovAI: &ldquo;braids Saturday morning near me&rdquo;</Link>
 
       {next && !q && (
@@ -70,7 +77,7 @@ export default async function Page({ searchParams }) {
 
       {q && <p className="m-sub" style={{ margin: "0 0 12px" }}>{shown.length} result{shown.length === 1 ? "" : "s"} for “{q}”</p>}
       {shown.length === 0 ? (
-        <div className="m-empty"><Icon name="store" size={32} /><b>{q ? "No matches" : "No businesses listed yet"}</b>{q ? "Try another service, name or city." : "Check back soon."}</div>
+        <div className="m-empty"><Icon name="store" size={32} /><b>{q ? "No matches" : "No businesses listed yet"}</b>{q ? "Try another service, name or city." : "Check back soon."}{place.country !== "ALL" && " Or choose All countries above."}</div>
       ) : shown.map((b) => (
         <Link key={b.businessId} href={`/m/client/business/${b.slug}`} className="m-shop">
           <div className="m-shop-cover" style={b.coverPath ? { backgroundImage: `url(${mediaUrl(b.coverPath)})` } : undefined}>
@@ -83,7 +90,7 @@ export default async function Page({ searchParams }) {
             </div>
             <div className="m-shop-text">
               <b>{b.name}</b>
-              <span>{[b.tagline, [b.city, b.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || b.services.slice(0, 3).join(" · ")}</span>
+              <span>{[b.tagline, placeLine(b.city, b.region, b.country)].filter(Boolean).join(" · ") || b.services.slice(0, 3).join(" · ")}</span>
             </div>
             {b.publicBooking && <span className="m-btn small teal">Book</span>}
           </div>

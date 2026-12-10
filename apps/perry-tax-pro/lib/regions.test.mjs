@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   COUNTRIES, COUNTRY_OPTIONS, countryOf, currencyOf, defaultZone, formatMoney, fromStripeAmount, includedVat, normalizePhone, phoneValid,
-  postalProblem, regionName, stripeAmount, stripeAvailable, taxIdValid, vatOf,
+  countryFromLanguages, placeCode, placeLine, postalProblem, regionName, stripeAmount, stripeAvailable, taxIdValid, vatOf,
 } from "@/lib/regions";
 import { parseBusinessRegistration, stepErrors } from "@/lib/business-registration";
 import { addressLine, money } from "@/lib/business-display";
 import { fullAddress } from "@/lib/business-notify-shared";
+import { exploreCountry } from "@/lib/client-app";
 
 const uaeProfile = { name: "Glow Abu Dhabi", address: "Al Wahda Mall", city: "Abu Dhabi", state: "AZ", zip: "", booking: { country: "AE", timeZone: "Asia/Dubai" } };
 
@@ -145,4 +146,34 @@ test("salons in Canada, France and Burkina Faso register the same way", () => {
   assert.equal(bf.profile.phone, "+22670123456");
   assert.deepEqual(bf.profile.booking, { timeZone: "Africa/Ouagadougou", country: "BF" });
   assert.equal(stepErrors("location", salon({ country: "BF", city: "Ouagadougou", timeZone: "Europe/Paris" })).timeZone, "Choose the time zone.");
+});
+
+test("lists show a place without mistaking an emirate for a US state", () => {
+  assert.equal(placeCode("AZ", "AE"), "AE");
+  assert.equal(placeCode("QC", "CA"), "QC");
+  assert.equal(placeCode("ga", undefined), "GA");
+  assert.equal(placeLine("Mussafah", "AZ", "AE"), "Mussafah, Abu Dhabi, United Arab Emirates");
+  assert.equal(placeLine("Abu Dhabi", "AZ", "AE"), "Abu Dhabi, United Arab Emirates");
+  assert.equal(placeLine("Ouagadougou", "", "BF"), "Ouagadougou, Burkina Faso");
+  assert.equal(placeLine("Macon", "GA", "US"), "Macon, GA");
+  assert.equal(countryFromLanguages("fr-BF,fr;q=0.9,en;q=0.8"), "BF");
+  assert.equal(countryFromLanguages("fr,en;q=0.8"), "");
+  assert.equal(countryFromLanguages("en-US"), "US");
+});
+
+test("Explore shows the visitor's country, or every country when it has none", () => {
+  const all = [{ name: "Perry Cuts", country: "US" }, { name: "Glow", country: "AE" }, { name: "Coiffure Ouaga", country: "BF" }, { name: "Old", country: undefined }];
+  const bf = exploreCountry(all, { detected: "BF" });
+  assert.equal(bf.country, "BF");
+  assert.deepEqual(bf.businesses.map((b) => b.name), ["Coiffure Ouaga"]);
+  assert.deepEqual(exploreCountry(all, { detected: "US" }).businesses.map((b) => b.name), ["Perry Cuts", "Old"]);
+  const fr = exploreCountry(all, { detected: "FR" });
+  assert.equal(fr.country, "ALL", "no business in France yet: show everyone");
+  assert.equal(fr.businesses.length, 4);
+  const chosen = exploreCountry(all, { chosen: "FR", detected: "BF" });
+  assert.equal(chosen.country, "FR", "a chosen country stays, even empty");
+  assert.equal(chosen.businesses.length, 0);
+  assert.ok(chosen.options.some(([c]) => c === "FR"));
+  assert.equal(exploreCountry(all, { chosen: "ALL", detected: "BF" }).businesses.length, 4);
+  assert.equal(exploreCountry(all, { chosen: "zz" }).country, "ALL");
 });

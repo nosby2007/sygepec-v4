@@ -15,7 +15,7 @@ import { isCategory } from "@/lib/directory-shared";
 import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
-import { COUNTRIES, countryCode, countryOf, normalizePhone, regionsOf, taxIdValid } from "@/lib/regions";
+import { COUNTRIES, countryCode, countryOf, normalizePhone, placeCode, regionsOf, taxIdValid } from "@/lib/regions";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
 import { depositPlan, depositSkipped, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
@@ -280,7 +280,9 @@ export async function publishedBusinesses() {
     filters: [["status", "EQUAL", "PUBLISHED"], ["tenantId", "EQUAL", TAX_TENANT]], limit: 500,
   }).catch(() => []);
   return rows
-    .map(({ id, name, slug, tagline, category, city, state, logoPath, coverPath, publicBooking, createdAt, updatedAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null, updatedAt: updatedAt || null }))
+    // state is the short place code lists show (lib/regions.js placeCode): the US state,
+    // the Canadian province, else the country code, so "Abu Dhabi, AZ" never reads as Arizona.
+    .map(({ id, name, slug, tagline, category, city, state, booking, logoPath, coverPath, publicBooking, createdAt, updatedAt }) => ({ businessId: id, name, slug, tagline: tagline || "", category: category || "", city: city || "", state: placeCode(state, booking?.country), country: countryOf(booking?.country), region: state || "", logoPath: logoPath || null, coverPath: coverPath || null, publicBooking: publicBooking === true, createdAt: createdAt || null, updatedAt: updatedAt || null }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -168,7 +168,34 @@ export function regionName(state, country) {
   return list?.find(([k]) => k === key)?.[1] || "";
 }
 
-// Checks a postal code for the country: "" when fine, otherwise the message to show.
+// The short place code lists show after a city: the state in the US, the province in Canada
+// (QC, ON… collide with no US state), else the country code ("Abu Dhabi, AE", "Paris, FR").
+// An emirate code is never shown alone: AZ would read as Arizona.
+export function placeCode(state, country) {
+  const code = countryOf(country);
+  return code === "US" || code === "CA" ? String(state || "").trim().toUpperCase() : code;
+}
+
+// A city for people: "Macon, GA", "Montréal, QC", "Mussafah, Abu Dhabi, United Arab Emirates",
+// "Ouagadougou, Burkina Faso".
+export function placeLine(city, state, country) {
+  const code = countryOf(country);
+  const town = String(city || "").trim();
+  if (code === "US" || code === "CA") return [town, String(state || "").trim().toUpperCase()].filter(Boolean).join(", ");
+  const region = regionName(state, code);
+  return [town, region && region !== town ? region : "", COUNTRIES[code].label].filter(Boolean).join(", ");
+}
+
+// The country of someone browsing, from Accept-Language ("fr-BF,fr;q=0.9" -> BF), or "".
+export function countryFromLanguages(header) {
+  for (const part of String(header || "").split(",")) {
+    const region = part.trim().split(";")[0].split("-")[1];
+    if (region && COUNTRIES[region.toUpperCase()]) return region.toUpperCase();
+  }
+  return "";
+}
+
+// Checks a postal code for the country:"" when fine, otherwise the message to show.
 export function postalProblem(value, country) {
   const code = countryOf(country);
   const rule = POSTAL[code] || {};
