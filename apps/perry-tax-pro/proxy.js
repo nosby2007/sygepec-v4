@@ -74,8 +74,10 @@ export async function proxy(request) {
   if (!session?.uid) return NextResponse.next();
   const nowMs = Date.now();
   const isApi = request.nextUrl.pathname.startsWith("/api/");
+  // The native apps keep sessions open longer (lib/session-token.js).
+  const native = Boolean(appFromUserAgent(request.headers.get("user-agent")));
 
-  if (idleExpired(session, nowMs)) {
+  if (idleExpired(session, nowMs, native)) {
     const response = isApi
       ? NextResponse.json({ error: "You were signed out after a period of inactivity.", signedOut: true }, { status: 401 })
       : NextResponse.redirect(publicUrl(request, inApp(request)
@@ -149,9 +151,9 @@ export async function proxy(request) {
 
   const fresh = needsToken ? await refresh(session) : null;
   const { exp: _e, iat: _i, ...rest } = session;
-  const value = await sealSession({ ...rest, ...(fresh || {}), ...(ent ? { ent } : {}), lastSeen: nowMs });
+  const value = await sealSession({ ...rest, ...(fresh || {}), ...(ent ? { ent } : {}), lastSeen: nowMs }, native);
   const response = NextResponse.next({ request: { headers: withCookie(request, value) } });
-  response.cookies.set(COOKIE, value, cookieOptions());
+  response.cookies.set(COOKIE, value, cookieOptions(native));
   return response;
 }
 

@@ -15,6 +15,12 @@ test("a session idle past the limit plus grace is expired; active or legacy ones
   assert.equal(idleExpired({ lastSeen: now - IDLE_MS }, now), false);
   assert.equal(idleExpired({ lastSeen: now - IDLE_MS - 3 * 60_000 }, now), true);
   assert.equal(idleExpired({}, now), false);
+  // Native apps: a closed app comes back signed in for up to 30 days (its own lock guards it).
+  assert.equal(idleExpired({ lastSeen: now - 2 * 60 * 60_000 }, now, true), false);
+  assert.equal(idleExpired({ lastSeen: now - 29 * 86_400_000 }, now, true), false);
+  assert.equal(idleExpired({ lastSeen: now - 31 * 86_400_000 }, now, true), true);
+  assert.equal(cookieOptions(true).maxAge, 30 * 86_400);
+  assert.equal(cookieOptions().maxAge, 7 * 86_400);
 });
 
 test("a sealed session opens again and a tampered one does not", async () => {
