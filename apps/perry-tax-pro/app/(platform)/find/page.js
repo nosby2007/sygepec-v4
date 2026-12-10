@@ -4,6 +4,7 @@ import Icon from "@/components/Icon";
 import { notFound } from "next/navigation";
 import { publishedBusinesses } from "@/lib/business-booking";
 import { mediaUrl } from "@/lib/business-display";
+import { placeLine } from "@/lib/regions";
 import { SERVICE_CATEGORIES } from "@/lib/platform";
 
 export const metadata = {
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 // to their root, so "braids" finds "Braiding" and "doctors" finds "doctor".
 const root = (w) => (w.length > 5 ? w.replace(/(ing|es|s)$/, "") : w.replace(/s$/, ""));
 const matches = (b, words) => {
-  const text = `${b.name} ${b.tagline} ${b.city} ${b.state}`.toLowerCase();
+  const text = `${b.name} ${b.tagline} ${placeLine(b.city, b.region, b.country)} ${b.state}`.toLowerCase();
   return words.every((w) => text.includes(root(w)));
 };
 
@@ -66,7 +67,7 @@ export default async function FindPage({ searchParams }) {
               <Link key={b.businessId} href={`/business/${b.slug}`} className="card card-hover stack-sm" style={{ color: "inherit" }}>
                 <div className="row nowrap">
                   {b.logoPath ? <Image unoptimized src={mediaUrl(b.logoPath)} alt="" width={48} height={48} className="biz-thumb" style={{ width: 48, height: 48 }} /> : <span className="biz-logo biz-logo-text" style={{ width: 48, height: 48, fontSize: "1.3rem" }}>{b.name[0]}</span>}
-                  <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>{(b.city || b.state) && <span className="small muted">{[b.city, b.state].filter(Boolean).join(", ")}</span>}</div>
+                  <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>{(b.city || b.state) && <span className="small muted">{placeLine(b.city, b.region, b.country)}</span>}</div>
                 </div>
                 {b.tagline && <p className="small" style={{ margin: 0 }}>{b.tagline}</p>}
                 {b.publicBooking && <span className="pill info" style={{ alignSelf: "flex-start" }}><Icon name="calendar" size={12} /> Online booking</span>}

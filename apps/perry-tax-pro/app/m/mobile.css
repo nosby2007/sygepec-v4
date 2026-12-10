@@ -402,3 +402,5 @@ textarea.m-input { height: auto; padding: 12px 14px; resize: vertical; }
   .m-main > *, .m-badge, .m-tabbar a[aria-current="page"] svg, .m-sheet, .m-sheet-backdrop { animation: none !important; }
   .m-btn:active, .m-chip:active, .m-icon-btn:active, .m-fab:active { transform: none; }
 }
+.m-country { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 14px; color: var(--muted); }
+.m-country select { flex: 1; min-width: 0; height: 40px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 12px; padding: 0 12px; background: var(--surface-3); color: inherit; font: inherit; font-weight: 600; }

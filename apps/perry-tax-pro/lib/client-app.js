@@ -1,4 +1,5 @@
 // Client app helpers with no server imports, shared by the screens, the server code and tests.
+import { COUNTRIES, placeLine } from "@/lib/regions";
 
 export const OPEN_STATUSES = ["REQUESTED", "CONFIRMED"];
 
@@ -36,11 +37,30 @@ export function clientBookingRecord(ownerUid, booked, nowIso) {
   };
 }
 
+// Which country Explore shows. chosen: the device's saved choice ("ALL" or a code, may be
+// empty); detected: the browser's country (Accept-Language), may be empty. A detected
+// country without any business falls back to every country, so nobody sees an empty list;
+// a country the person chose stays, even when empty. Returns { country, businesses, options }.
+export function exploreCountry(businesses, { chosen = "", detected = "" } = {}) {
+  const counts = new Map();
+  for (const b of businesses) counts.set(b.country || "US", (counts.get(b.country || "US") || 0) + 1);
+  const pick = String(chosen || "").toUpperCase();
+  let country = pick === "ALL" || COUNTRIES[pick] ? pick : "";
+  if (!country) country = counts.has(detected) ? detected : "ALL";
+  const codes = new Set([...counts.keys(), ...(country !== "ALL" ? [country] : [])]);
+  const options = [...codes].filter((c) => COUNTRIES[c]).map((c) => [c, COUNTRIES[c].label]).sort((a, b) => a[1].localeCompare(b[1]));
+  return {
+    country,
+    options,
+    businesses: country === "ALL" ? businesses : businesses.filter((b) => (b.country || "US") === country),
+  };
+}
+
 export function searchBusinesses(businesses, query) {
   const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return businesses;
   return businesses.filter((b) => {
-    const text = `${b.name} ${b.tagline || ""} ${b.city || ""} ${b.state || ""} ${(b.services || []).join(" ")}`.toLowerCase();
+    const text = `${b.name} ${b.tagline || ""} ${b.city || ""} ${b.state || ""} ${b.country ? placeLine(b.city, b.region, b.country) : ""} ${(b.services || []).join(" ")}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
