@@ -24,9 +24,9 @@
 
 .qrw-text { max-width: 420px; }
 .qrw-text > * { animation: qrw-rise .6s cubic-bezier(.22, 1, .36, 1) both; }
-.qrw-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5eead4; animation-delay: .5s; }
-.qrw-text h1 { margin: 0 0 12px; font-size: clamp(28px, 8vw, 38px); line-height: 1.12; color: #fff; animation-delay: .62s; }
-.qrw-sub { margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255, 255, 255, .78); animation-delay: .78s; }
+.qrw .qrw-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5eead4; animation-delay: .5s; }
+.qrw .qrw-text h1 { margin: 0 0 12px; font-size: clamp(28px, 8vw, 38px); line-height: 1.12; color: #fff; animation-delay: .62s; }
+.qrw .qrw-sub { margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255, 255, 255, .78); animation-delay: .78s; }
 @keyframes qrw-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
 .qrw-cta { width: 100%; max-width: 420px; animation: qrw-rise .6s cubic-bezier(.22, 1, .36, 1) .95s both; }
@@ -35,7 +35,7 @@
 .qrw-btn:active { transform: scale(.97); }
 .qrw-btn svg { animation: qrw-nudge 1.6s ease-in-out 2s infinite; }
 @keyframes qrw-nudge { 0%, 100% { transform: none; } 50% { transform: translateX(4px); } }
-.qrw-next { margin: 12px 0 0; font-size: 14px; color: rgba(255, 255, 255, .6); }
+.qrw .qrw-next { margin: 12px 0 0; font-size: 14px; color: rgba(255, 255, 255, .6); }
 
 @media (prefers-reduced-motion: reduce) {
   .qrw, .qrw *, .qrw *::before { animation: none !important; }
