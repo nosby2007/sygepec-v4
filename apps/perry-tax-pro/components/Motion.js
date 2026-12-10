@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -66,11 +67,14 @@ export function CountUp({ value = 0, duration = 1100, format = (n) => Math.round
 }
 
 // Money formatter shared by CountUp call sites (client-side only: functions can't cross the RSC boundary).
-export function MoneyCount({ value, cents = false, signed = false }) {
+// currency: the business's (from the portal's CurrencyProvider), US dollars outside it.
+export function MoneyCount({ value, cents = false, signed = false, currency }) {
+  const fromContext = useCurrency();
+  const code = currency || fromContext;
   const n = cents ? (Number(value) || 0) / 100 : Number(value) || 0;
   const fmt = (v) =>
     (signed && n < 0 ? "−" : "") +
-    Math.abs(v).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 });
+    Math.abs(v).toLocaleString("en-US", { style: "currency", currency: code, maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 });
   return <CountUp value={Math.abs(n)} format={fmt} />;
 }
 

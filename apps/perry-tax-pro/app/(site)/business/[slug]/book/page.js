@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
 import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
 import PublicBookingForm from "./PublicBookingForm";
+import { currencyOf } from "@/lib/regions";
 import { matchServiceByName } from "@/lib/business-display";
 
 export async function generateMetadata({ params }) {
@@ -33,7 +34,7 @@ export default async function BookBusinessPage({ params, searchParams }) {
         ) : (
           <PublicBookingForm
             slug={profile.slug}
-            business={{ name: profile.name, autoConfirm: profile.autoConfirm, phone: profile.phone || "" }}
+            business={{ name: profile.name, autoConfirm: profile.autoConfirm, phone: profile.phone || "", currency: currencyOf(profile) }}
             services={services.map(({ id, name, priceCents, durationMinutes, description }) => ({ id, name, priceCents, durationMinutes, description }))}
             staff={staff.map(({ id, name, title, serviceIds }) => ({ id, name, title, serviceIds }))}
             preselect={preselect || services[0]?.id}

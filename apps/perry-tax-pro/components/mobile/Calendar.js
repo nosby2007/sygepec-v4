@@ -22,7 +22,7 @@ const shortDate = (date, opts = { month: "short", day: "numeric" }) => new Date(
 
 // Day calendar with a week strip, like a paper appointment book: 15-minute lines, the
 // current time in red, bookings as blocks. Tap a block for details, + for a new booking.
-export default function Calendar({ bookings, timeZone, weekly, staff, services, customers, today, hasProfile, openRequests = false }) {
+export default function Calendar({ bookings, timeZone, currency = "USD", weekly, staff, services, customers, today, hasProfile, openRequests = false }) {
   const router = useRouter();
   const [day, setDay] = useState(today);
   const [open, setOpen] = useState(null);
@@ -124,8 +124,8 @@ export default function Calendar({ bookings, timeZone, weekly, staff, services, 
       <button type="button" className="m-fab left" aria-label={`Booking requests (${pending.length})`} onClick={() => setRequests(true)}><Icon name="clipboard" size={26} />{pending.length > 0 && <span className="m-badge">{pending.length}</span>}</button>
       <button type="button" className="m-fab" aria-label="New booking" onClick={() => { tap(); setAdding(true); }}><Icon name="plus" size={30} stroke={2} /></button>
 
-      {open && <BookingSheet booking={open} timeZone={timeZone} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); router.refresh(); }} />}
-      {adding && <NewBooking day={day} timeZone={timeZone} staff={staff} services={services} customers={customers} onClose={() => setAdding(false)} onSaved={(d) => { setAdding(false); setDay(d); router.refresh(); }} />}
+      {open && <BookingSheet booking={open} timeZone={timeZone} currency={currency} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); router.refresh(); }} />}
+      {adding && <NewBooking day={day} timeZone={timeZone} currency={currency} staff={staff} services={services} customers={customers} onClose={() => setAdding(false)} onSaved={(d) => { setAdding(false); setDay(d); router.refresh(); }} />}
       {requests && (
         <Sheet title={`Requests (${pending.length})`} onClose={() => setRequests(false)}>
           {pending.length === 0 ? <div className="m-empty"><Icon name="check" size={30} /><b>All caught up</b>No bookings are waiting for you to confirm.</div> : (
@@ -145,7 +145,7 @@ export default function Calendar({ bookings, timeZone, weekly, staff, services, 
   );
 }
 
-function BookingSheet({ booking: b, timeZone, onClose, onChanged }) {
+function BookingSheet({ booking: b, timeZone, currency, onClose, onChanged }) {
   const [state, setState] = useState({});
   const [moving, setMoving] = useState(false);
   const [when, setWhen] = useState({ date: b.date, time: `${String(Math.floor(b.minute / 60)).padStart(2, "0")}:${String(b.minute % 60).padStart(2, "0")}` });
@@ -178,8 +178,8 @@ function BookingSheet({ booking: b, timeZone, onClose, onChanged }) {
         {b.phone && <a className="m-icon-btn" href={`tel:${b.phone}`} aria-label="Call"><Icon name="phone" size={18} /></a>}
         {b.phone && <a className="m-icon-btn" href={`sms:${b.phone}`} aria-label="Text"><Icon name="chat" size={18} /></a>}
       </div>
-      <div className="m-line"><b>{b.service}</b><b>{money(b.price_cents)}</b></div>
-            {b.deposit && <div className="m-line"><span>Deposit</span><b style={{ color: b.deposit.status === "PAID" ? "var(--green)" : "var(--muted)" }}>{b.deposit.status === "SKIPPED" ? "Paying at the visit" : `${money(b.deposit.cents)} ${b.deposit.status === "PAID" ? "paid" : b.deposit.status === "DUE" ? "waiting for payment" : b.deposit.status === "REFUNDED" ? "refunded" : "not paid"}`}</b></div>}
+      <div className="m-line"><b>{b.service}</b><b>{money(b.price_cents, currency)}</b></div>
+            {b.deposit && <div className="m-line"><span>Deposit</span><b style={{ color: b.deposit.status === "PAID" ? "var(--green)" : "var(--muted)" }}>{b.deposit.status === "SKIPPED" ? "Paying at the visit" : `${money(b.deposit.cents, currency)} ${b.deposit.status === "PAID" ? "paid" : b.deposit.status === "DUE" ? "waiting for payment" : b.deposit.status === "REFUNDED" ? "refunded" : "not paid"}`}</b></div>}
       <div className="m-line"><span>{clock(b.minute)} – {clock(b.minute + b.duration_minutes)} · {b.duration_minutes} min</span><span>{b.staff_name || "Any staff"}</span></div>
       {b.notes && <div className="m-line"><span>Notes</span><span className="m-right">{b.notes}</span></div>}
       <div className="m-line"><span>Booked</span><span>{b.source === "OWNER" ? "by you" : "online"}</span></div>
@@ -223,7 +223,7 @@ function BookingSheet({ booking: b, timeZone, onClose, onChanged }) {
   );
 }
 
-function NewBooking({ day, timeZone, staff, services, customers, onClose, onSaved }) {
+function NewBooking({ day, timeZone, currency, staff, services, customers, onClose, onSaved }) {
   const [form, setForm] = useState({ name: "", phone: "", email: "", serviceId: services[0]?.id || "", staffId: "", date: day, time: "10:00", notes: "", smsConsent: false });
   const [picking, setPicking] = useState(false);
   const [state, setState] = useState({});
@@ -273,7 +273,7 @@ function NewBooking({ day, timeZone, staff, services, customers, onClose, onSave
         </label>
       )}
       <label className="m-field"><span>Service</span>
-        <select className="m-input" value={form.serviceId} onChange={f("serviceId")}>{services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.durationMinutes} min · {money(s.priceCents)}</option>)}</select>
+        <select className="m-input" value={form.serviceId} onChange={f("serviceId")}>{services.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.durationMinutes} min · {money(s.priceCents, currency)}</option>)}</select>
       </label>
       {staff.length > 0 && (
         <label className="m-field"><span>Staff</span>

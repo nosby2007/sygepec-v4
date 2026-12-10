@@ -12,6 +12,7 @@ import {
 } from "@/lib/innovai-shared";
 import { formatInZone, zonedParts } from "@/lib/timezone";
 import { CLIENT_HELP, HELP_TOPICS } from "@/lib/help-topics";
+import { currencyOf } from "@/lib/regions";
 
 // InnovAI runs on the same AI service as document reading (DOCUMENT_READER: Gemini on
 // Vertex AI with the Cloud Run identity, or an OpenAI/Gemini key). Nothing is stored by
@@ -176,7 +177,7 @@ export async function openTimes(q) {
     const slots = fittingSlots(avail, q, hourIn(tz));
     results.push({
       name: e.name, slug, city: e.city, score: e.score, logoPath: e.logoPath || null,
-      service: { id: service.id, name: service.name, priceCents: service.priceCents, minutes: service.durationMinutes },
+      service: { id: service.id, name: service.name, priceCents: service.priceCents, currency: currencyOf(profile), minutes: service.durationMinutes },
       slots: slots.map((s) => ({ start: s.start, label: formatInZone(s.start, tz, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })),
     });
   }

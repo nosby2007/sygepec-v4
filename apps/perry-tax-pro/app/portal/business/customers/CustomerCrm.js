@@ -5,8 +5,9 @@ import Icon from "@/components/Icon";
 import { Avatar, Empty } from "@/components/ui";
 import CustomerImport from "@/components/business/CustomerImport";
 import { NOTE_KINDS, STAGES } from "@/lib/growth-shared";
+import { useMoney } from "@/components/CurrencyProvider";
 
-const usd = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents || 0) / 100);
+
 const blank = { name: "", email: "", phone: "", notes: "", stage: "LEAD", tags: [], followUpAt: "", marketingConsent: false };
 
 async function post(body) {
@@ -17,6 +18,7 @@ async function post(body) {
 }
 
 export default function CustomerCrm({ customers, focus }) {
+  const usd = useMoney({ whole: true });
   const [view, setView] = useState("pipeline");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState(focus && customers.some((c) => c.id === focus) ? focus : null);
@@ -96,6 +98,7 @@ export default function CustomerCrm({ customers, focus }) {
 }
 
 function CustomerCard({ customer, onClose, onCreated }) {
+  const usd = useMoney({ whole: true });
   const router = useRouter();
   const isNew = !customer.id;
   const [c, setC] = useState({ ...customer, tags: customer.tags.join(", ") });

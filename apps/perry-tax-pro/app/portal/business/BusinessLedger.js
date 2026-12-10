@@ -8,8 +8,9 @@ import Icon from "@/components/Icon";
 import { MoneyCount } from "@/components/Motion";
 import { BarChart, Donut, HBars, Legend, Sparkline, PALETTE, SERIES } from "@/components/charts";
 import { ChartEmpty, Empty } from "@/components/ui";
+import { useMoney } from "@/components/CurrencyProvider";
 
-const usd = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+
 const kusd = (dollars) => (dollars >= 1000 ? `$${(dollars / 1000).toFixed(dollars >= 10000 ? 0 : 1)}k` : `$${Math.round(dollars)}`);
 
 async function fetchEntries(year) {
@@ -20,6 +21,7 @@ async function fetchEntries(year) {
 }
 
 export default function BusinessLedger() {
+  const usd = useMoney();
   const [year, setYear] = useState(new Date().getFullYear());
   const [entries, setEntries] = useState([]);
   const [loaded, setLoaded] = useState(false);

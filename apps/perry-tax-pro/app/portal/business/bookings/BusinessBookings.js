@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import { Avatar, Empty } from "@/components/ui";
 import AppointmentCalendar from "@/app/admin/appointments/AppointmentCalendar";
-import { money } from "@/lib/business-display";
+import { useMoney } from "@/components/CurrencyProvider";
 import { formatInZone, zonedParts, zonedTimeToUtc, zoneLabel } from "@/lib/timezone";
 
 const STATUS_LABEL = { REQUESTED: "requested", CONFIRMED: "confirmed", COMPLETED: "completed", CANCELLED: "cancelled", NO_SHOW: "no-show" };
@@ -67,6 +67,7 @@ export default function BusinessBookings({ bookings, settings, staff, services, 
 }
 
 function BookingDetail({ booking: b, zone, staff, busy, onAction, onClose }) {
+  const money = useMoney();
   const local = zonedParts(new Date(b.start_ms), zone);
   const [move, setMove] = useState(null);
   const [reason, setReason] = useState("");

@@ -7,15 +7,17 @@ import Icon from "@/components/Icon";
 import { BarChart, PALETTE } from "@/components/charts";
 import { Kpi, PageHead } from "@/components/ui";
 import GrowthHub from "./GrowthHub";
+import { currencyOf, formatMoney } from "@/lib/regions";
 
 export const metadata = { title: "Growth hub" };
 const DAY = 86_400_000;
-const usd = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents || 0) / 100);
+
 
 export default async function Page({ searchParams }) {
   await requireBusinessClient();
   const session = await getFirebaseSession();
   const d = await loadGrowth(session);
+  const usd = (cents) => formatMoney(cents, currencyOf(d.profile), { whole: true });
   const tab = ["today", "marketing", "feedback"].includes((await searchParams)?.tab) ? (await searchParams).tab : "today";
   const now = d.nowMs;
   const zone = d.settings.timeZone;

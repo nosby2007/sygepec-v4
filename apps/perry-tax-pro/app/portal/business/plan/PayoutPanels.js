@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
+import { useCurrency, useMoney } from "@/components/CurrencyProvider";
 
 async function post(body) {
   const res = await fetch("/api/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -23,6 +24,9 @@ export function PayoutCard({ payout }) {
     }
   };
   const ready = payout?.chargesEnabled;
+  // A UAE business: dirhams, a UAE trade license, no SSN and no Cash App Pay.
+  const uae = useCurrency() === "AED";
+  const methods = uae ? "card, Apple Pay or Google Pay" : "card, Apple Pay, Google Pay or Cash App Pay";
   return (
     <div className="card stack-sm" id="payout-card">
       <div className="card-title">
@@ -31,10 +35,17 @@ export function PayoutCard({ payout }) {
       </div>
       <p className="small" style={{ margin: 0 }}>
         {ready
-          ? "Clients can pay deposits and invoices by card, Apple Pay, Google Pay or Cash App Pay. The money lands in your bank account, usually within 2 business days."
-          : "Add your bank once and clients can pay you by card, Apple Pay, Google Pay or Cash App Pay. It takes about 5 minutes on our payment partner Stripe's secure page:"}
+          ? `Clients can pay deposits and invoices by ${methods}. The money lands in your bank account, usually within ${uae ? "a few" : "2"} business days.`
+          : `Add your bank once and clients can pay you by ${methods}. It takes about 5 minutes on our payment partner Stripe's secure page:`}
       </p>
-      {!ready && (
+      {!ready && uae && (
+        <ol className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
+          <li><b>You</b>: name, date of birth, Emirates ID or passport (to confirm it is you).</li>
+          <li><b>Your business</b>: your UAE trade license (mainland or free zone). Stripe does not accept UAE businesses without a license yet.</li>
+          <li><b>Where to send your money</b>: your UAE bank account (IBAN), paid out in dirhams.</li>
+        </ol>
+      )}
+      {!ready && !uae && (
         <ol className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
           <li><b>You</b>: name, date of birth, home address and the last 4 digits of your SSN (to confirm it is you).</li>
           <li><b>Your business</b>: no LLC? Choose <i>Individual / sole proprietor</i>. Your InnovaBook page works as the website.</li>
@@ -67,7 +78,7 @@ export function ReserveCard({ reserve }) {
       setState({ error: error.message });
     }
   };
-  const fmt = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+  const fmt = useMoney();
   const due = new Date(`${reserve.period.due}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   return (
     <div className="card stack-sm" id="reserve-card">

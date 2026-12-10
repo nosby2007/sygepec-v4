@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import {
-  ENTITY_TYPES, INDUSTRIES, SERVICE_MODES, STEPS, TEAM_SIZES, TIME_ZONES, US_STATES, labelOf, slugTyping, slugify, slugValid, stepErrors, zoneForState,
+  ENTITY_TYPES, INDUSTRIES, SERVICE_MODES, STEPS, TEAM_SIZES, defaultZoneFor, labelOf, regionsFor, slugTyping, slugify, slugValid, stepErrors, timeZonesFor,
 } from "@/lib/business-registration";
 import { PASSWORD_MIN, STRENGTH_LABELS, passwordProblems, passwordStrength } from "@/lib/password-policy";
+import { COUNTRIES, COUNTRY_OPTIONS, regionName } from "@/lib/regions";
 
 const STEP_INFO = {
   owner: { title: "You", icon: "user", heading: "Create your owner account", intro: "You will sign in with this email. Only you can open the workspace until you invite your team." },
@@ -16,7 +17,7 @@ const STEP_INFO = {
 };
 
 const EMPTY = {
-  ownerName: "", email: "", ownerPhone: "",
+  country: "US", ownerName: "", email: "", ownerPhone: "",
   displayName: "", legalName: "", sameLegal: true, entityType: "", industry: "", teamSize: "1", yearStarted: "", ein: "",
   serviceMode: "", street: "", suite: "", city: "", state: "", zip: "", timeZone: "America/New_York", serviceRadius: "",
   slug: "", slugTouched: false, tagline: "", description: "", publicPhone: "", publicEmail: "", website: "", terms: false,
@@ -24,7 +25,7 @@ const EMPTY = {
 const DRAFT_KEY = "ix-business-register";
 // Which step shows each field, to open the right step when the server refuses one.
 const FIELD_STEP = Object.fromEntries([
-  ...["ownerName", "email", "ownerPhone", "password"].map((k) => [k, "owner"]),
+  ...["country", "ownerName", "email", "ownerPhone", "password"].map((k) => [k, "owner"]),
   ...["displayName", "legalName", "entityType", "industry", "teamSize", "yearStarted", "ein"].map((k) => [k, "business"]),
   ...["serviceMode", "street", "suite", "city", "state", "zip", "timeZone", "serviceRadius"].map((k) => [k, "location"]),
   ...["slug", "tagline", "description", "publicPhone", "publicEmail", "website", "terms"].map((k) => [k, "page"]),
@@ -83,7 +84,9 @@ export default function BusinessRegister() {
       }
       if (key === "sameLegal" && value) next.legalName = cur.displayName;
       if (key === "slug") { next.slug = slugTyping(value); next.slugTouched = true; }
-      if (key === "state") next.timeZone = zoneForState(value);
+      if (key === "state") next.timeZone = defaultZoneFor(cur.country, value);
+      // Another country: its own regions, zone and (no) EIN.
+      if (key === "country") { next.state = ""; next.zip = ""; next.ein = ""; next.timeZone = defaultZoneFor(value, ""); }
       return next;
     });
     setErrors((cur) => ({ ...cur, [key]: undefined }));
@@ -151,7 +154,7 @@ export default function BusinessRegister() {
   };
 
   const initials = (f.displayName || "Your business").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const place = [f.city, f.state].filter(Boolean).join(", ");
+  const place = [f.city, regionName(f.state, f.country) || f.state].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
 
   return (
     <div className="breg fade-in">
@@ -184,7 +187,7 @@ export default function BusinessRegister() {
             </div>
           </div>
           <div className="breg-preview-meta">
-            <span><Icon name="home" size={13} /> {place || "City, State"}</span>
+            <span><Icon name="home" size={13} /> {place || (f.country === "AE" ? "City, Emirate" : "City, State")}</span>
             <span><Icon name="link" size={13} /> /business/{f.slug || "your-link"}</span>
           </div>
           <span className="breg-draft">Draft · not public yet</span>
@@ -202,6 +205,11 @@ export default function BusinessRegister() {
 
         {current === "owner" && (
           <div className="stack">
+            <Field id="r-country" label="Country of your business" hint={f.country === "AE" ? "Prices in dirhams (AED), UAE phone numbers and the Gulf time zone." : "Prices in US dollars."}>
+              <select id="r-country" className="input select" autoComplete="country" value={f.country} onChange={set("country")}>
+                {COUNTRY_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </Field>
             <div className="grid-2">
               <Field id="r-name" label="Full name" error={errors.ownerName}><input id="r-name" className="input" autoComplete="name" value={f.ownerName} onChange={set("ownerName")} aria-invalid={!!errors.ownerName} /></Field>
               <Field id="r-phone" label="Mobile phone" optional error={errors.ownerPhone}><input id="r-phone" className="input" type="tel" autoComplete="tel" value={f.ownerPhone} onChange={set("ownerPhone")} aria-invalid={!!errors.ownerPhone} /></Field>
@@ -257,7 +265,7 @@ export default function BusinessRegister() {
             </fieldset>
             <div className="grid-2">
               <Field id="r-year" label="Year started" optional error={errors.yearStarted}><input id="r-year" className="input" inputMode="numeric" maxLength={4} value={f.yearStarted} onChange={set("yearStarted")} aria-invalid={!!errors.yearStarted} /></Field>
-              <Field id="r-ein" label="EIN" optional error={errors.ein} hint="We keep only the last 4 digits."><input id="r-ein" className="input" inputMode="numeric" autoComplete="off" placeholder="12-3456789" maxLength={10} value={f.ein} onChange={set("ein")} aria-invalid={!!errors.ein} /></Field>
+              {f.country === "US" && <Field id="r-ein" label="EIN" optional error={errors.ein} hint="We keep only the last 4 digits."><input id="r-ein" className="input" inputMode="numeric" autoComplete="off" placeholder="12-3456789" maxLength={10} value={f.ein} onChange={set("ein")} aria-invalid={!!errors.ein} /></Field>}
             </div>
           </div>
         )}
@@ -285,20 +293,20 @@ export default function BusinessRegister() {
                 <Field id="r-suite" label="Suite / unit" optional><input id="r-suite" className="input" autoComplete="address-line2" value={f.suite} onChange={set("suite")} /></Field>
               </div>
             )}
-            <div className="breg-row-city">
+            <div className={`breg-row-city${f.country === "AE" ? " wide-region" : ""}`}>
               <Field id="r-city" label="City" error={errors.city}><input id="r-city" className="input" autoComplete="address-level2" value={f.city} onChange={set("city")} aria-invalid={!!errors.city} /></Field>
-              <Field id="r-state" label="State" error={errors.state}>
+              <Field id="r-state" label={COUNTRIES[f.country].regionLabel} error={errors.state}>
                 <select id="r-state" className="input select" autoComplete="address-level1" value={f.state} onChange={set("state")} aria-invalid={!!errors.state}>
                   <option value="">—</option>
-                  {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  {regionsFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </Field>
-              <Field id="r-zip" label="ZIP" error={errors.zip}><input id="r-zip" className="input" inputMode="numeric" autoComplete="postal-code" maxLength={10} value={f.zip} onChange={set("zip")} aria-invalid={!!errors.zip} /></Field>
+              <Field id="r-zip" label={f.country === "AE" ? "P.O. Box" : "ZIP"} optional={f.country === "AE"} error={errors.zip}><input id="r-zip" className="input" inputMode="numeric" autoComplete="postal-code" maxLength={10} value={f.zip} onChange={set("zip")} aria-invalid={!!errors.zip} /></Field>
             </div>
             <div className="grid-2">
               <Field id="r-zone" label="Time zone" error={errors.timeZone} hint="Used for bookings and reminders.">
                 <select id="r-zone" className="input select" value={f.timeZone} onChange={set("timeZone")}>
-                  {TIME_ZONES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  {timeZonesFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </Field>
               {(f.serviceMode === "MOBILE" || f.serviceMode === "BOTH") && (

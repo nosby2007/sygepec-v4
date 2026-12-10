@@ -15,6 +15,7 @@ import { isCategory } from "@/lib/directory-shared";
 import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
+import { countryCode, countryOf, EMIRATES, normalizePhone, trnValid } from "@/lib/regions";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
 import { depositPlan, depositSkipped, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
@@ -86,6 +87,13 @@ export function parseProfile(input) {
   if (googleReviewUrl === null) errors.push("The Google review link must be an https:// address.");
   const booking =parseBookingSettings(Object.fromEntries(BOOKING_KEYS.filter((k) => src.booking?.[k] !== undefined).map((k) => [k, src.booking[k]])));
   errors.push(...booking.errors);
+  // Country, and UAE VAT registration (lib/regions.js). A US business never has VAT here.
+  const country = countryCode(src.booking?.country);
+  const vatRegistered = country === "AE" && src.booking?.vatRegistered === true;
+  const vatTrn = vatRegistered ? String(src.booking?.vatTrn || "").replace(/\s/g, "") : "";
+  if (vatRegistered && !trnValid(vatTrn)) errors.push("The Tax Registration Number (TRN) has 15 digits.");
+  const state = cleanText(src.state, 2).toUpperCase();
+  if (country === "AE" && state && !EMIRATES.some(([k]) => k === state)) errors.push("Choose the emirate.");
   return {
     errors,
     profile: {
@@ -95,11 +103,11 @@ export function parseProfile(input) {
       // Directory category (lib/directory-shared.js); empty until the owner picks one.
       category: isCategory(src.category) ? src.category : "",
       description: cleanText(src.description, 2000).replace(/\s+\n/g, "\n"),
-      phone: cleanText(src.phone, 30),
+      phone: normalizePhone(cleanText(src.phone, 30), country),
       email,
       address: cleanText(src.address, 150),
       city: cleanText(src.city, 80),
-      state: cleanText(src.state, 2).toUpperCase(),
+      state,
       zip: cleanText(src.zip, 10),
       website: website || "",
       status: src.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
@@ -109,6 +117,9 @@ export function parseProfile(input) {
       booking: {
         ...Object.fromEntries(BOOKING_KEYS.map((k) => [k, k === "weekly" ? stringKeyedWeekly(booking.settings.weekly) : booking.settings[k]])),
         googleReviewUrl: googleReviewUrl || "",
+        country,
+        vatRegistered,
+        vatTrn,
       },
     },
   };
@@ -464,7 +475,7 @@ export async function createPublicBooking(slug, input, { ip = "unknown", app = n
         guestUid: guest.localId,
         customerName,
         customerEmail,
-        customerPhone: cleanText(input.phone, 30) || null,
+        customerPhone: normalizePhone(cleanText(input.phone, 30), countryOf(profile)) || null,
         notes: cleanText(input.notes, 500),
         slotIds,
         rescheduleCount: 0,
@@ -656,7 +667,7 @@ export async function createOwnerBooking(session, input) {
         tenantId: TAX_TENANT, businessId: session.uid, serviceId: service.id, serviceName: service.name, priceCents: service.priceCents,
         durationMinutes: service.durationMinutes, staffId: person ? person.id : null, staffName: person ? person.name : null,
         startMs, scheduledAt: new Date(startMs).toISOString(), timeZone: settings.timeZone, status: "CONFIRMED", source: "OWNER",
-        guestUid: null, customerName, customerEmail, customerPhone: cleanText(input.phone, 30) || null, notes: cleanText(input.notes, 500),
+        guestUid: null, customerName, customerEmail, customerPhone: normalizePhone(cleanText(input.phone, 30), countryOf(profile)) || null, notes: cleanText(input.notes, 500),
         slotIds, rescheduleCount: 0, createdAt: now, updatedAt: now,
       };
       return { writes: [createWrite(`bizBookings/${id}`, booking), ...lockWrites(session.uid, id, slotIds, now)] };

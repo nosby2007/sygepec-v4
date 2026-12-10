@@ -6,8 +6,9 @@ import Icon from "@/components/Icon";
 import { MoneyCount, NumberCount } from "@/components/Motion";
 import { HBars, PALETTE } from "@/components/charts";
 import { Avatar, Empty } from "@/components/ui";
+import { useCurrency, useMoney } from "@/components/CurrencyProvider";
 
-const money = (value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((value || 0) / 100);
+
 const resources = ["customers", "services", "bookings", "invoices"];
 
 async function fetchWorkspace() {
@@ -25,6 +26,8 @@ const when = (start) => {
 };
 
 export default function BusinessWorkspace() {
+  const money = useMoney();
+  const currency = useCurrency();
   const [customers, setCustomers] = useState([]);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -100,7 +103,7 @@ export default function BusinessWorkspace() {
     <div className="grid-4 stagger">
       <div className="card kpi card-hover"><div className="kpi-head"><div className="lbl">Services offered</div><span className="kpi-icon"><Icon name="layers" size={18} /></span></div><div className="val"><NumberCount value={services.length} /></div></div>
       <div className="card kpi card-hover"><div className="kpi-head"><div className="lbl">Appointments</div><span className="kpi-icon gold"><Icon name="calendar" size={18} /></span></div><div className="val"><NumberCount value={bookings.length} /></div><div className="kpi-foot"><span className="small muted">Scheduled value {money(scheduledValue)}</span></div></div>
-      <div className="card kpi card-hover"><div className="kpi-head"><div className="lbl">Invoiced (drafts)</div><span className="kpi-icon teal"><Icon name="dollar" size={18} /></span></div><div className="val"><MoneyCount value={invoiced} cents /></div><div className="kpi-foot"><span className="small muted">{invoices.length} invoice{invoices.length === 1 ? "" : "s"}</span></div></div>
+      <div className="card kpi card-hover"><div className="kpi-head"><div className="lbl">Invoiced (drafts)</div><span className="kpi-icon teal"><Icon name="dollar" size={18} /></span></div><div className="val"><MoneyCount value={invoiced} cents currency={currency} /></div><div className="kpi-foot"><span className="small muted">{invoices.length} invoice{invoices.length === 1 ? "" : "s"}</span></div></div>
       <div className="card kpi card-hover"><div className="kpi-head"><div className="lbl">Customers</div><span className="kpi-icon violet"><Icon name="users" size={18} /></span></div><div className="val"><NumberCount value={customers.length} /></div><div className="kpi-foot"><Link href="/portal/business/customers" className="small grad-text" style={{ fontWeight: 600 }}>Manage →</Link></div></div>
     </div>
 
@@ -119,7 +122,7 @@ export default function BusinessWorkspace() {
             setService({ name: "", price: "", durationMinutes: 60, description: "", public: false, taxPercent: service.taxPercent });
           }); }}>
             <div className="field full"><label htmlFor="sv-name">Service</label><input id="sv-name" className="input" required maxLength={100} value={service.name} onChange={(event) => setService({ ...service, name: event.target.value })} /></div>
-            <div className="field"><label htmlFor="sv-price">Price (USD)</label><div className="input-icon"><Icon name="dollar" size={15} /><input id="sv-price" className="input num" required inputMode="decimal" value={service.price} onChange={(event) => setService({ ...service, price: event.target.value })} /></div></div>
+            <div className="field"><label htmlFor="sv-price">Price ({currency})</label><div className="input-icon"><Icon name="dollar" size={15} /><input id="sv-price" className="input num" required inputMode="decimal" value={service.price} onChange={(event) => setService({ ...service, price: event.target.value })} /></div></div>
             <div className="field"><label htmlFor="sv-duration">Duration (minutes)</label><div className="input-icon"><Icon name="clock" size={15} /><input id="sv-duration" className="input num" type="number" min={15} max={480} required value={service.durationMinutes} onChange={(event) => setService({ ...service, durationMinutes: Number(event.target.value) })} /></div></div>
             <div className="field"><label htmlFor="sv-tax">Tax set-aside (%)</label><div className="input-icon"><Icon name="shield" size={15} /><input id="sv-tax" className="input num" type="number" min={0} max={60} step="0.5" value={service.taxPercent} onChange={(event) => setService({ ...service, taxPercent: event.target.value })} /></div><span className="hint">Share of each payment to keep for income tax. Not added to the price.</span></div>
             <div className="field full"><label htmlFor="sv-desc">Description (shown to customers)</label><textarea id="sv-desc" className="textarea" maxLength={1000} value={service.description} onChange={(event) => setService({ ...service, description: event.target.value })} /></div>
@@ -189,6 +192,7 @@ export default function BusinessWorkspace() {
 }
 
 function ServiceEditor({ service, onDone }) {
+  const currency = useCurrency();
   const [f, setF] = useState({ name: service.name, price: (service.priceCents / 100).toFixed(2), durationMinutes: service.durationMinutes, description: service.description || "", public: Boolean(service.public), active: service.active !== false });
   const [state, setState] = useState({});
   const save = async (event) => {
@@ -213,7 +217,7 @@ function ServiceEditor({ service, onDone }) {
   return (
     <form className="card form-grid" style={{ boxShadow: "none" }} onSubmit={save}>
       <div className="field full"><label htmlFor={`se-name-${service.id}`}>Service</label><input id={`se-name-${service.id}`} className="input" required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-      <div className="field"><label htmlFor={`se-price-${service.id}`}>Price (USD)</label><input id={`se-price-${service.id}`} className="input num" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></div>
+      <div className="field"><label htmlFor={`se-price-${service.id}`}>Price ({currency})</label><input id={`se-price-${service.id}`} className="input num" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></div>
       <div className="field"><label htmlFor={`se-dur-${service.id}`}>Duration (min)</label><input id={`se-dur-${service.id}`} type="number" min={15} max={480} className="input num" value={f.durationMinutes} onChange={(e) => setF({ ...f, durationMinutes: Number(e.target.value) })} /></div>
       <div className="field full"><label htmlFor={`se-desc-${service.id}`}>Description</label><textarea id={`se-desc-${service.id}`} className="textarea" maxLength={1000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
       <div className="full row">

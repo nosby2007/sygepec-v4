@@ -7,6 +7,9 @@
 //   bizRegistrations/{uid}   server-only legal and company details (legal name, entity type,
 //                            last 4 digits of the EIN, year started, team size, …)
 // A full EIN is never stored: only its last 4 digits, like SSNs elsewhere in the app.
+// country: "US" (default) or "AE" (lib/regions.js); a UAE business picks an emirate,
+// the P.O. Box is optional, the zone is Asia/Dubai and there is no EIN.
+import { countryCode, EMIRATES, normalizePhone, phoneHint, phoneValid, UAE_TIME_ZONES } from "@/lib/regions";
 
 export const ENTITY_TYPES = [
   ["SOLE_PROPRIETOR", "Sole proprietor"],
@@ -97,6 +100,11 @@ export function einLast4(value) {
 
 export const phoneDigits = (v) => String(v || "").replace(/\D/g, "");
 
+// Lists that depend on the country (lib/regions.js): states or emirates, time zones.
+export const regionsFor = (country) => (countryCode(country) === "AE" ? EMIRATES : US_STATES.map((s) => [s, s]));
+export const timeZonesFor = (country) => (countryCode(country) === "AE" ? UAE_TIME_ZONES : TIME_ZONES);
+export const defaultZoneFor = (country, state) => (countryCode(country) === "AE" ? "Asia/Dubai" : zoneForState(state));
+
 // The checks of each step of the form, so the form can stop at the right step.
 // Returns { field: message }.
 export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() } = {}) {
@@ -104,7 +112,7 @@ export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() 
   if (step === "owner") {
     if (text(f.ownerName, 100).length < 2) e.ownerName = "Enter your full name.";
     if (!emailOk(text(f.email, 254).toLowerCase())) e.email = "Enter a valid email.";
-    if (f.ownerPhone && phoneDigits(f.ownerPhone).length < 10) e.ownerPhone = "Enter a 10-digit phone number, or leave it empty.";
+    if (f.ownerPhone && !phoneValid(f.ownerPhone, f.country)) e.ownerPhone = phoneHint(f.country);
   }
   if (step === "business") {
     if (text(f.legalName, 120).length < 2) e.legalName = "Enter the legal name of the business.";
@@ -112,7 +120,7 @@ export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() 
     if (!pick(ENTITY_TYPES, f.entityType)) e.entityType = "Choose a business structure.";
     if (!pick(INDUSTRIES, f.industry)) e.industry = "Choose what your business does.";
     if (!pick(TEAM_SIZES, f.teamSize)) e.teamSize = "Choose your team size.";
-    if (!einLast4(f.ein).ok) e.ein = "An EIN has 9 digits, like 12-3456789. Leave it empty if you do not have one.";
+    if (countryCode(f.country) === "US" && !einLast4(f.ein).ok) e.ein = "An EIN has 9 digits, like 12-3456789. Leave it empty if you do not have one.";
     if (f.yearStarted !== "" && f.yearStarted !== undefined && f.yearStarted !== null) {
       const y = Number(f.yearStarted);
       if (!Number.isInteger(y) || y < 1900 || y > currentYear) e.yearStarted = `Enter a year between 1900 and ${currentYear}.`;
@@ -123,9 +131,14 @@ export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() 
     const needsAddress = f.serviceMode !== "ONLINE";
     if (needsAddress && text(f.street, 120).length < 3) e.street = "Enter the street address.";
     if (text(f.city, 80).length < 2) e.city = "Enter the city.";
-    if (!US_STATES.includes(String(f.state || "").toUpperCase())) e.state = "Choose the state.";
-    if (!/^\d{5}(-\d{4})?$/.test(text(f.zip, 10))) e.zip = "Enter a 5-digit ZIP code.";
-    if (!keys(TIME_ZONES).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
+    if (countryCode(f.country) === "AE") {
+      if (!keys(EMIRATES).includes(String(f.state || "").toUpperCase())) e.state = "Choose the emirate.";
+      if (!keys(UAE_TIME_ZONES).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
+    } else {
+      if (!US_STATES.includes(String(f.state || "").toUpperCase())) e.state = "Choose the state.";
+      if (!/^\d{5}(-\d{4})?$/.test(text(f.zip, 10))) e.zip = "Enter a 5-digit ZIP code.";
+      if (!keys(TIME_ZONES).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
+    }
     if (f.serviceMode === "MOBILE" || f.serviceMode === "BOTH") {
       const radius = Number(f.serviceRadius);
       if (f.serviceRadius !== "" && (!Number.isInteger(radius) || radius < 1 || radius > 500)) e.serviceRadius = "Enter a distance between 1 and 500 miles.";
@@ -133,7 +146,7 @@ export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() 
   }
   if (step === "page") {
     if (!slugValid(f.slug || "")) e.slug = "Use 3–40 lowercase letters, numbers or dashes.";
-    if (f.publicPhone && phoneDigits(f.publicPhone).length < 10) e.publicPhone = "Enter a 10-digit phone number, or leave it empty.";
+    if (f.publicPhone && !phoneValid(f.publicPhone, f.country)) e.publicPhone = phoneHint(f.country);
     if (f.publicEmail && !emailOk(text(f.publicEmail, 254).toLowerCase())) e.publicEmail = "Enter a valid email, or leave it empty.";
     if (f.website && !/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(text(f.website, 200))) e.website = "The website must start with https://";
     if (f.terms !== true) e.terms = "Accept the terms to create the workspace.";
@@ -148,18 +161,19 @@ export function parseBusinessRegistration(input, opts = {}) {
   const f = input && typeof input === "object" ? input : {};
   const errors = Object.assign({}, ...STEPS.map((s) => stepErrors(s, f, opts)));
   const state = String(f.state || "").toUpperCase();
+  const country = countryCode(f.country);
   const mobile = f.serviceMode === "MOBILE" || f.serviceMode === "BOTH";
   const street = f.serviceMode === "ONLINE" ? "" : text(f.street, 120);
   const suite = f.serviceMode === "ONLINE" ? "" : text(f.suite, 30);
   return {
     errors,
-    owner: { name: text(f.ownerName, 100), email: text(f.email, 254).toLowerCase(), phone: text(f.ownerPhone, 30) },
+    owner: { name: text(f.ownerName, 100), email: text(f.email, 254).toLowerCase(), phone: normalizePhone(text(f.ownerPhone, 30), country) },
     profile: {
       name: text(f.displayName, 100),
       slug: String(f.slug || ""),
       tagline: text(f.tagline, 140),
       description: longText(f.description, 2000),
-      phone: text(f.publicPhone, 30),
+      phone: normalizePhone(text(f.publicPhone, 30), country),
       email: text(f.publicEmail, 254).toLowerCase(),
       // The street goes on the public page only when customers come to the business.
       address: f.serviceMode === "LOCATION" || f.serviceMode === "BOTH" ? [street, suite].filter(Boolean).join(", ").slice(0, 150) : "",
@@ -170,20 +184,21 @@ export function parseBusinessRegistration(input, opts = {}) {
       status: "DRAFT",
       publicBooking: false,
       autoConfirm: false,
-      booking: { timeZone: f.timeZone },
+      booking: { timeZone: f.timeZone, country },
     },
     registration: {
       legalName: text(f.legalName, 120),
       displayName: text(f.displayName, 100),
       entityType: pick(ENTITY_TYPES, f.entityType),
       industry: pick(INDUSTRIES, f.industry),
-      einLast4: einLast4(f.ein).last4 || null,
+      einLast4: country === "US" ? einLast4(f.ein).last4 || null : null,
       yearStarted: f.yearStarted === "" || f.yearStarted === undefined || f.yearStarted === null ? null : Number(f.yearStarted),
       teamSize: pick(TEAM_SIZES, f.teamSize),
       serviceMode: pick(SERVICE_MODES, f.serviceMode),
       serviceRadiusMiles: mobile && f.serviceRadius !== "" && f.serviceRadius !== undefined ? Number(f.serviceRadius) : null,
       street, suite, city: text(f.city, 80), state, zip: text(f.zip, 10),
       timeZone: f.timeZone,
+      country,
       termsVersion: TERMS_VERSION,
     },
   };
@@ -204,6 +219,7 @@ export function registrationToForm(r = {}) {
     legalName: r.legalName || "", displayName: r.displayName || "", entityType: r.entityType || "", industry: r.industry || "",
     ein: "", yearStarted: r.yearStarted ?? "", teamSize: r.teamSize || "", serviceMode: r.serviceMode || "",
     serviceRadius: r.serviceRadiusMiles ?? "", street: r.street || "", suite: r.suite || "", city: r.city || "", state: r.state || "", zip: r.zip || "", timeZone: r.timeZone || "America/New_York",
+    country: countryCode(r.country),
   };
 }
 
