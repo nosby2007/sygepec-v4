@@ -26,15 +26,20 @@ export async function createSession(firebaseAuth, profile, mfa = "ok") {
     // reset can end every session opened before it (see loadSession).
     authAt: Date.now(),
     mfa,
-  });
-  (await cookies()).set(COOKIE, token, cookieOptions());
+  }, await inNativeApp());
+  (await cookies()).set(COOKIE, token, cookieOptions(await inNativeApp()));
+}
+
+// Native apps keep sessions longer (lib/session-token.js); decided by the user agent.
+async function inNativeApp() {
+  return Boolean(await nativeApp());
 }
 
 // Inside the native apps the cookie keeps only { app }, so the app look survives sign-out.
 export async function destroySession() {
   const store = await cookies();
   const marker = appMarker(await openSession(store.get(COOKIE)?.value));
-  if (marker) store.set(COOKIE, await sealSession(marker), cookieOptions());
+  if (marker) store.set(COOKIE, await sealSession(marker, await inNativeApp()), cookieOptions(await inNativeApp()));
   else store.delete(COOKIE);
 }
 
@@ -47,14 +52,15 @@ export async function setAppMode(mode) {
   const app = (await nativeApp()) || (mode === "auto" ? session?.app || "client" : mode);
   if (!APP_MODES.includes(app) || session?.app === app) return;
   const { exp: _e, iat: _i, ...rest } = session || {};
-  const keep = rest.uid && !idleExpired(rest) ? rest : {};
-  store.set(COOKIE, await sealSession({ ...keep, app }), cookieOptions());
+  const native = await inNativeApp();
+  const keep = rest.uid && !idleExpired(rest, Date.now(), native) ? rest : {};
+  store.set(COOKIE, await sealSession({ ...keep, app }, native), cookieOptions(native));
 }
 
 async function decryptSession() {
   const session = await openSession((await cookies()).get(COOKIE)?.value);
   // proxy.js normally clears an idle session first; this covers requests it does not see.
-  return session && !idleExpired(session) ? session : null;
+  return session && !idleExpired(session, Date.now(), await inNativeApp()) ? session : null;
 }
 
 // The signed-in session as sealed, even while the second sign-in step is owed. Only the
@@ -68,7 +74,8 @@ export async function setMfaState(mfa) {
   const session = await decryptSession();
   if (!session) return;
   const { exp: _e, iat: _i, ...rest } = session;
-  (await cookies()).set(COOKIE, await sealSession({ ...rest, mfa, lastSeen: Date.now() }), cookieOptions());
+  const native = await inNativeApp();
+  (await cookies()).set(COOKIE, await sealSession({ ...rest, mfa, lastSeen: Date.now() }, native), cookieOptions(native));
 }
 
 // Support staff sign in like everyone else but never get an ordinary session: every existing

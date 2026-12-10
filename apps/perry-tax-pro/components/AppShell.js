@@ -1,12 +1,17 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/Icon";
 import IdleGuard from "@/components/IdleGuard";
 import AppBar from "@/components/AppBar";
 import GuidedTour, { GuideButton } from "@/components/GuidedTour";
 import { appHome } from "@/lib/app-mode";
+import { isNativeApp } from "@/components/mobile/native";
+
+// Whether this page runs in the native shell never changes while it is open.
+const noSubscribe = () => () => {};
+const serverUnknown = () => null;
 
 // app: "client" or "business" inside the native apps (see lib/app-mode.js), where the
 // page gets the app bar and no sidebar; sign-out happens in the app's own Profile.
@@ -29,6 +34,8 @@ export default function AppShell({ links, user, app = null, children }) {
   // On phones the sidebar is a drawer behind a menu button. It closes when a page is
   // chosen, on Escape and on a tap on the dimmed page.
   const [open, setOpen] = useState(false);
+  // null until known: the idle timer starts only once we know this is not the native shell.
+  const nativeShell = useSyncExternalStore(noSubscribe, isNativeApp, serverUnknown);
   const [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) {
     setSeenPath(path);
@@ -51,7 +58,8 @@ export default function AppShell({ links, user, app = null, children }) {
   if (app) {
     return (
       <div className="app-mode">
-        <IdleGuard app={app} />
+        {/* Native apps stay signed in like phone apps (lib/session-token.js); no idle timer. */}
+        {nativeShell === false && <IdleGuard app={app} />}
         <AppBar title={current.label} home={appHome(app)} />
         <main className="app-main"><div className="fade-in" key={path}>{children}</div></main>
       </div>
