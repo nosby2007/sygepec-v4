@@ -118,7 +118,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
         <div className="m-line" style={{ borderBottom: 0 }}><span>When</span><b>{slot ? `${formatInZone(slot.start, slot.zone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Pick a time"}</b></div>
         {state.error && <div className="m-alert">{state.error}</div>}
         <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : paying ? `Book and pay ${dollars(deposit, business.currency)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {paying ? `You pay the ${dollars(deposit, business.currency)} deposit now by card, Apple Pay${business.currency === "AED" ? "" : ", Cash App Pay"} or Google Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
+        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {paying ? `You pay the ${dollars(deposit, business.currency)} deposit now by card, Apple Pay${business.currency === "USD" ? ", Cash App Pay" : ""} or Google Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
       </div>
     </>
   );

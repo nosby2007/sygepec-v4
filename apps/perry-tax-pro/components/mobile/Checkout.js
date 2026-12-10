@@ -14,7 +14,7 @@ const toCents = (v) => Math.round((Number(v) || 0) * 100);
 
 // Point-of-sale checkout: client (or walk-in), items, discount, tip, then card (Stripe
 // payment page shown as a QR code or opened here) or cash.
-export default function Checkout({ services, clients, cardReady, fromBooking, currency = "USD", vatPercent = 0 }) {
+export default function Checkout({ services, clients, cardReady, cardAvailable = true, fromBooking, currency = "USD", vatPercent = 0 }) {
   const symbol = currency === "USD" ? "$" : currency;
   const router = useRouter();
   const [client, setClient] = useState(fromBooking?.customerId ? clients.find((c) => c.id === fromBooking.customerId) : null);
@@ -119,12 +119,14 @@ export default function Checkout({ services, clients, cardReady, fromBooking, cu
         <div className="m-btns">
           {cardReady ? (
             <button type="button" className="m-btn" disabled={!!state.busy} onClick={() => pay("CARD")}><Icon name="card" size={20} /> {state.busy === "CARD" ? "Preparing…" : `Charge card · ${dollars(total, currency)}`}</button>
-          ) : (
+          ) : cardAvailable ? (
             <div className="m-alert info">To take cards, connect your payment account in <Link href="/portal/business/plan">Plan &amp; payments</Link>. Cash works now.</div>
+          ) : (
+            <div className="m-alert info">Online card payments are not available in your country yet. Record cash, transfer or mobile money payments below.</div>
           )}
           <div className="m-btns two">
             <button type="button" className="m-btn ghost" disabled={!!state.busy} onClick={() => pay("CASH")}>{state.busy === "CASH" ? "Saving…" : "Cash"}</button>
-            <button type="button" className="m-btn ghost" disabled={!!state.busy} onClick={() => pay("OTHER")}>{state.busy === "OTHER" ? "Saving…" : "Other payment"}</button>
+            <button type="button" className="m-btn ghost" disabled={!!state.busy} onClick={() => pay("OTHER")}>{state.busy === "OTHER" ? "Saving…" : "Other (transfer, mobile money)"}</button>
           </div>
           <p className="m-sub" style={{ marginTop: 4 }}>Cash and other payments go straight into your books as income. Card payments are added when the client pays.</p>
         </div>

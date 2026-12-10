@@ -8,7 +8,7 @@ import { DEFAULT_BOOKING } from "@/lib/booking";
 import { mediaUrl, SITE_URL } from "@/lib/business-display";
 import { DIRECTORY_CATEGORIES } from "@/lib/directory-shared";
 import SmsConsent from "@/components/SmsConsent";
-import { COUNTRIES, COUNTRY_OPTIONS, countryCode, EMIRATES } from "@/lib/regions";
+import { COUNTRIES, COUNTRY_OPTIONS, countryCode, defaultZone } from "@/lib/regions";
 
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Puerto_Rico", "Asia/Dubai"];
 const RULES = [
@@ -44,11 +44,12 @@ export default function BusinessProfileForm({ initial, prefill = null, smsAlerts
   const setRule = (key, value) => setP({ ...p, booking: { ...p.booking, [key]: value } });
   const publicUrl = `${origin}/business/${initial?.slug || p.slug}`;
   const country = countryCode(p.booking.country);
-  const uae = country === "AE";
+  const info = COUNTRIES[country];
+  const regions = info.regions;
   // Another country: its own regions, zone and VAT; the old state no longer applies.
   const changeCountry = (next) => setP({
     ...p, state: "", zip: "",
-    booking: { ...p.booking, country: next, timeZone: next === "AE" ? "Asia/Dubai" : "America/New_York", vatRegistered: false, vatTrn: "" },
+    booking: { ...p.booking, country: next, timeZone: defaultZone(next), vatRegistered: false, vatTrn: "" },
   });
 
   const save = async (e) => {
@@ -119,10 +120,12 @@ export default function BusinessProfileForm({ initial, prefill = null, smsAlerts
             <div className="field"><label htmlFor="bp-email">Email</label><input id="bp-email" type="email" className="input" maxLength={254} value={p.email} onChange={set("email")} /></div>
             <div className="field full"><label htmlFor="bp-address">Street address</label><input id="bp-address" className="input" maxLength={150} value={p.address} onChange={set("address")} /></div>
             <div className="field"><label htmlFor="bp-city">City</label><input id="bp-city" className="input" maxLength={80} value={p.city} onChange={set("city")} /></div>
-            {uae ? (
-              <div className="field"><label htmlFor="bp-state">Emirate / P.O. Box</label><div className="row nowrap"><select id="bp-state" className="input select" value={p.state} onChange={set("state")}><option value="">—</option>{EMIRATES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><input aria-label="P.O. Box (optional)" placeholder="P.O. Box" className="input" style={{ width: 110 }} maxLength={10} value={p.zip} onChange={set("zip")} /></div></div>
-            ) : (
+            {country === "US" ? (
               <div className="field"><label htmlFor="bp-state">State / ZIP</label><div className="row nowrap"><input id="bp-state" className="input" style={{ width: 70 }} maxLength={2} value={p.state} onChange={set("state")} /><input aria-label="ZIP" className="input" maxLength={10} value={p.zip} onChange={set("zip")} /></div></div>
+            ) : regions ? (
+              <div className="field"><label htmlFor="bp-state">{info.regionLabel} / {info.postalLabel}</label><div className="row nowrap"><select id="bp-state" className="input select" value={p.state} onChange={set("state")}><option value="">—</option>{regions.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><input aria-label={`${info.postalLabel} (optional)`} placeholder={info.postalLabel} className="input" style={{ width: 110 }} maxLength={10} value={p.zip} onChange={set("zip")} /></div></div>
+            ) : (
+              <div className="field"><label htmlFor="bp-zip">{info.postalLabel}</label><input id="bp-zip" className="input" maxLength={10} value={p.zip} onChange={set("zip")} /></div>
             )}
             <div className="field">
               <label htmlFor="bp-country">Country</label>
@@ -131,11 +134,11 @@ export default function BusinessProfileForm({ initial, prefill = null, smsAlerts
               </select>
               <span className="hint">Sets your currency ({COUNTRIES[country].currency}) for prices, deposits and card payments.</span>
             </div>
-            {uae && (
+            {info.vatPercent > 0 && (
               <div className="field full">
-                <label className="row nowrap small"><input type="checkbox" checked={p.booking.vatRegistered === true} onChange={(e) => setRule("vatRegistered", e.target.checked)} /> I am registered for UAE VAT (5%)</label>
-                {p.booking.vatRegistered && <input aria-label="Tax Registration Number (TRN)" className="input" inputMode="numeric" maxLength={18} placeholder="TRN, 15 digits" value={p.booking.vatTrn || ""} onChange={(e) => setRule("vatTrn", e.target.value.replace(/[^\d ]/g, ""))} />}
-                <span className="hint">Your prices include VAT. Checkout shows the VAT part, and card payments mention your TRN.</span>
+                <label className="row nowrap small"><input type="checkbox" checked={p.booking.vatRegistered === true} onChange={(e) => setRule("vatRegistered", e.target.checked)} /> I am registered for VAT in {info.label} ({info.vatPercent}%)</label>
+                {p.booking.vatRegistered && <input aria-label={info.vatIdLabel} className="input" maxLength={24} placeholder={country === "AE" ? "TRN, 15 digits" : info.vatIdLabel} value={p.booking.vatTrn || ""} onChange={(e) => setRule("vatTrn", e.target.value.replace(/[^\dA-Za-z .-]/g, ""))} />}
+                <span className="hint">Your prices include VAT. Checkout shows the VAT part, and card payments mention your {info.vatIdLabel}.</span>
               </div>
             )}
             <div className="field full"><label htmlFor="bp-web">Website (https://)</label><input id="bp-web" className="input" maxLength={200} value={p.website} onChange={set("website")} /></div>
@@ -175,7 +178,7 @@ export default function BusinessProfileForm({ initial, prefill = null, smsAlerts
           <div className="field">
             <label htmlFor="bp-zone">Time zone</label>
             <select id="bp-zone" className="input select" value={p.booking.timeZone} onChange={(e) => setRule("timeZone", e.target.value)}>
-              {[...new Set([p.booking.timeZone, ...ZONES])].map((z) => <option key={z} value={z}>{z.replace("_", " ")}</option>)}
+              {[...new Set([p.booking.timeZone, ...info.zones.map(([z]) => z), ...(country === "US" ? ZONES : [])])].map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
             </select>
           </div>
           <div className="field">

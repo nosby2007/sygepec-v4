@@ -44,7 +44,7 @@ export default function BusinessDetails({ initial }) {
       ["Year started", saved.yearStarted || "—"],
       ["Team", labelOf(TEAM_SIZES, saved.teamSize)],
       ["Serves customers", labelOf(SERVICE_MODES, saved.serviceMode)],
-      ["Address", [saved.street, saved.suite, saved.city, labelOf(regionsFor(saved.country), saved.state) || saved.state, saved.zip].filter((v, i, a) => v && a.indexOf(v) === i).join(", ") || "—"],
+      ["Address", [saved.street, saved.suite, saved.city, labelOf(regionsFor(saved.country) || [], saved.state) || saved.state, saved.zip].filter((v, i, a) => v && a.indexOf(v) === i).join(", ") || "—"],
       ["Time zone", labelOf(timeZonesFor(saved.country), saved.timeZone) || saved.timeZone],
       ["Country", COUNTRIES[countryCode(saved.country)].label],
     ];
@@ -78,8 +78,8 @@ export default function BusinessDetails({ initial }) {
         <div className="field"><label htmlFor="d-suite">Suite / unit</label><input id="d-suite" className="input" autoComplete="address-line2" value={f.suite} onChange={set("suite")} /></div>
         <div className="field"><label htmlFor="d-city">City</label><input id="d-city" className="input" autoComplete="address-level2" value={f.city} onChange={set("city")} />{err("city")}</div>
         <div className="grid-2">
-          <div className="field"><label htmlFor="d-state">{COUNTRIES[countryCode(f.country)].regionLabel}</label><select id="d-state" className="input select" value={f.state} onChange={set("state")}><option value="">—</option>{regionsFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{err("state")}</div>
-          <div className="field"><label htmlFor="d-zip">{f.country === "AE" ? "P.O. Box (optional)" : "ZIP"}</label><input id="d-zip" className="input" inputMode="numeric" maxLength={10} value={f.zip} onChange={set("zip")} />{err("zip")}</div>
+          {regionsFor(f.country) && <div className="field"><label htmlFor="d-state">{COUNTRIES[countryCode(f.country)].regionLabel}</label><select id="d-state" className="input select" value={f.state} onChange={set("state")}><option value="">—</option>{regionsFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{err("state")}</div>}
+          <div className="field"><label htmlFor="d-zip">{COUNTRIES[countryCode(f.country)].postalLabel}{COUNTRIES[countryCode(f.country)].postalRequired ? "" : " (optional)"}</label><input id="d-zip" className="input" inputMode={countryCode(f.country) === "US" ? "numeric" : "text"} maxLength={10} value={f.zip} onChange={set("zip")} />{err("zip")}</div>
         </div>
         <div className="field"><label htmlFor="d-zone">Time zone</label><select id="d-zone" className="input select" value={f.timeZone} onChange={set("timeZone")}>{timeZonesFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
         {(f.serviceMode === "MOBILE" || f.serviceMode === "BOTH") && <div className="field"><label htmlFor="d-radius">Travel up to (miles)</label><input id="d-radius" className="input" inputMode="numeric" maxLength={3} value={f.serviceRadius} onChange={set("serviceRadius")} />{err("serviceRadius")}</div>}
