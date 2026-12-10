@@ -11,6 +11,7 @@ import { addressLine, mediaUrl, money, publicWebsite, weeklySummary } from "@/li
 import { TrackedLink } from "@/components/DirectoryTrack";
 import { countView } from "@/lib/directory-views";
 import { promoKey } from "@/lib/directory-shared";
+import QrWelcome from "@/components/QrWelcome";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 
@@ -29,8 +30,10 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function BusinessProfilePage({ params }) {
+export default async function BusinessProfilePage({ params, searchParams }) {
   const profile = await resolveBusiness((await params).slug);
+  // Arrived by scanning the business's QR code: the InnovaBook welcome comes first.
+  const fromQr = (await searchParams)?.src === "qr";
   if (!profile) notFound();
   const [services, staff, reviews, photos] = await Promise.all([publicServices(profile.businessId), publicStaff(profile.businessId), publicFeedback(profile.businessId), listPortfolio(profile.businessId)]);
   const average = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : null;
@@ -55,6 +58,7 @@ export default async function BusinessProfilePage({ params }) {
 
   return (
     <main>
+      {fromQr && <QrWelcome name={profile.name} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="page-banner container biz-hero" style={{ marginTop: 28, ...(profile.coverPath ? { "--cover": `url(${mediaUrl(profile.coverPath)})` } : {}) }}>
         <div className="row nowrap" style={{ gap: 18, alignItems: "center" }}>
