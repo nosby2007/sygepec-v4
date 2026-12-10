@@ -1,0 +1,42 @@
+/* Welcome after a QR scan (components/QrWelcome.js). Self-contained: the site styles differ
+   from the app's. */
+.qrw { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 40px) 24px calc(env(safe-area-inset-bottom, 0px) + 32px); color: #fff; overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 0%, #14406b 0%, #0b1f3a 60%), #0b1f3a; animation: qrw-in .4s ease both; }
+.qrw-out { animation: qrw-leave .38s ease forwards; }
+@keyframes qrw-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes qrw-leave { to { opacity: 0; transform: scale(1.04); } }
+
+.qrw-orbit { position: relative; width: min(300px, 78vw); aspect-ratio: 1; margin-top: 2vh; }
+.qrw-orbit::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .18); animation: qrw-spin 30s linear infinite; }
+.qrw-core { position: absolute; inset: 34%; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #14b8a6, #0f8f84);
+  box-shadow: 0 0 0 0 rgba(20, 184, 166, .5); animation: qrw-pop .6s cubic-bezier(.34, 1.56, .64, 1) .1s both, qrw-glow 2.6s ease-out 1s infinite; }
+.qrw-bubble { position: absolute; width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(6px); animation: qrw-pop .55s cubic-bezier(.34, 1.56, .64, 1) both, qrw-float 4s ease-in-out infinite; }
+.qrw-bubble.b1 { top: 0; left: 50%; margin-left: -32px; color: #5eead4; animation-delay: .25s, .8s; }
+.qrw-bubble.b2 { top: 40%; right: 0; color: #fff; animation-delay: .35s, 1.4s; }
+.qrw-bubble.b3 { bottom: 0; left: 50%; margin-left: -32px; color: #fcd34d; animation-delay: .45s, 2s; }
+.qrw-bubble.b4 { top: 40%; left: 0; color: #f9a8d4; animation-delay: .55s, 2.6s; }
+@keyframes qrw-pop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes qrw-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes qrw-spin { to { transform: rotate(360deg); } }
+@keyframes qrw-glow { 0% { box-shadow: 0 0 0 0 rgba(20, 184, 166, .5); } 70%, 100% { box-shadow: 0 0 0 28px rgba(20, 184, 166, 0); } }
+
+.qrw-text { max-width: 420px; }
+.qrw-text > * { animation: qrw-rise .6s cubic-bezier(.22, 1, .36, 1) both; }
+.qrw-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5eead4; animation-delay: .5s; }
+.qrw-text h1 { margin: 0 0 12px; font-size: clamp(28px, 8vw, 38px); line-height: 1.12; color: #fff; animation-delay: .62s; }
+.qrw-sub { margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255, 255, 255, .78); animation-delay: .78s; }
+@keyframes qrw-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+.qrw-cta { width: 100%; max-width: 420px; animation: qrw-rise .6s cubic-bezier(.22, 1, .36, 1) .95s both; }
+.qrw-btn { width: 100%; min-height: 56px; border: 0; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
+  font: inherit; font-size: 18px; font-weight: 700; color: #0b1f3a; background: #fff; box-shadow: 0 12px 30px rgba(0, 0, 0, .25); transition: transform .12s ease; }
+.qrw-btn:active { transform: scale(.97); }
+.qrw-btn svg { animation: qrw-nudge 1.6s ease-in-out 2s infinite; }
+@keyframes qrw-nudge { 0%, 100% { transform: none; } 50% { transform: translateX(4px); } }
+.qrw-next { margin: 12px 0 0; font-size: 14px; color: rgba(255, 255, 255, .6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .qrw, .qrw *, .qrw *::before { animation: none !important; }
+}

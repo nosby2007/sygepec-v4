@@ -9,6 +9,9 @@ import { shareLink, tap } from "@/components/mobile/native";
 // so nothing is uploaded.
 const W = 1200;
 const H = 1600;
+// The QR code opens the page with ?src=qr, so a scan starts with the InnovaBook welcome
+// (components/QrWelcome.js). The printed and copied link stays the plain page address.
+const qrLink = (url) => `${url}${url.includes("?") ? "&" : "?"}src=qr`;
 
 async function drawCard(canvas, { url, name }) {
   const ctx = canvas.getContext("2d");
@@ -30,7 +33,7 @@ async function drawCard(canvas, { url, name }) {
   }
   ctx.fillText(name, W / 2, 225);
   const qr = document.createElement("canvas");
-  await QRCode.toCanvas(qr, url, { width: 860, margin: 0, errorCorrectionLevel: "M", color: { dark: "#0f1e33", light: "#ffffff" } });
+  await QRCode.toCanvas(qr, qrLink(url), { width: 860, margin: 0, errorCorrectionLevel: "M", color: { dark: "#0f1e33", light: "#ffffff" } });
   ctx.drawImage(qr, (W - 860) / 2, 380);
   ctx.fillStyle = "#111827";
   ctx.font = "700 54px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -52,7 +55,7 @@ export default function ShareProfile({ url, name }) {
   const say = (text) => { setNote(text); setTimeout(() => setNote(""), 3000); };
 
   useEffect(() => {
-    QRCode.toString(url, { type: "svg", margin: 1, width: 260, color: { dark: "#0f1e33", light: "#ffffff" } }).then(setSvg).catch(() => setSvg(""));
+    QRCode.toString(qrLink(url), { type: "svg", margin: 1, width: 260, color: { dark: "#0f1e33", light: "#ffffff" } }).then(setSvg).catch(() => setSvg(""));
     if (canvas.current) drawCard(canvas.current, { url, name }).catch(() => {});
   }, [url, name]);
 

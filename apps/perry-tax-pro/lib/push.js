@@ -33,26 +33,35 @@ export async function removePushToken(session, token) {
   if (row?.uid === session.uid) await deleteDocument(`pushTokens/${tokenId(token)}`, token_).catch(() => null);
 }
 
-// FCM message body: the title and text shown, and the app page to open on tap.
-export function fcmMessage(token, { title, body, link }) {
+const badgeOf = (value) => (Number.isInteger(value) && value >= 0 ? Math.min(value, 999) : null);
+
+// FCM message body: the title and text shown, and the app page to open on tap. badge: the
+// number of unread notices, shown on the app icon (the phone draws it; its color is the
+// system's). Without a title it is a silent message that only sets the icon's number.
+export function fcmMessage(token, { title, body, link, badge }) {
+  const count = badgeOf(badge);
+  if (!title) {
+    return { message: { token, apns: { headers: { "apns-push-type": "alert", "apns-priority": "5" }, payload: { aps: { badge: count ?? 0 } } } } };
+  }
   return {
     message: {
       token,
       notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 400) },
       data: link ? { link: String(link) } : {},
-      android: { priority: "HIGH", notification: { channel_id: "default", sound: "default" } },
-      apns: { payload: { aps: { sound: "default" } } },
+      android: { priority: "HIGH", notification: { channel_id: "default", sound: "default", ...(count !== null ? { notification_count: count } : {}) } },
+      apns: { payload: { aps: { sound: "default", ...(count !== null ? { badge: count } : {}) } } },
     },
   };
 }
 
-// Sends to every phone where this account is signed in to the given app.
+// Sends to every phone where this account is signed in to the given app. A silent badge
+// update (no title) goes to iPhones only: Android launchers count shown notifications.
 export async function sendPush(uid, app, note, fetcher = fetch) {
   try {
     if (!uid) return 0;
     const auth = await serviceToken();
     const rows = (await queryCollection("pushTokens", auth, { filters: [["uid", "EQUAL", uid]], limit: 20 }))
-      .filter((r) => r.tenantId === TAX_TENANT && r.app === app);
+      .filter((r) => r.tenantId === TAX_TENANT && r.app === app && (note.title || r.platform === "ios"));
     let sent = 0;
     for (const row of rows) {
       const res = await fetcher(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {

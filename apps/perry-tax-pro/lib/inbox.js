@@ -34,9 +34,11 @@ export async function addNotice(uid, app, { kind, title, body, link }, { id } = 
 }
 
 // Keeps the notice and sends it to the account's phones.
+// The app icon shows the number of unread notices.
 export async function notify(uid, app, note, options) {
-  await addNotice(uid, app, note, options);
-  return sendPush(uid, app, { title: note.title, body: note.body || note.title, link: note.link });
+  const kept = await addNotice(uid, app, note, options);
+  const badge = kept ? await unreadCount(uid, app).catch(() => null) : null;
+  return sendPush(uid, app, { title: note.title, body: note.body || note.title, link: note.link, badge });
 }
 
 export async function listNotices(uid, app) {
@@ -59,5 +61,7 @@ export async function markAllRead(uid, app) {
   const token = await serviceToken();
   const now = new Date().toISOString();
   await Promise.all(unread.map((n) => patchFields(`inbox/${n.id}`, { readAt: now }, token).catch(() => null)));
+  // Everything read: the number on the app icon goes away (silent update to the iPhones).
+  await sendPush(uid, app, { badge: 0 });
   return unread.length;
 }

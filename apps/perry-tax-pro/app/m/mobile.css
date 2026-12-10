@@ -378,3 +378,27 @@ textarea.m-input { height: auto; padding: 12px 14px; resize: vertical; }
 .m-ai-input { display: flex; gap: 8px; align-items: center; }
 .m-ai-input .m-input { flex: 1; margin: 0; }
 .m-ai-input .m-btn { flex: none; width: 48px; padding: 0; height: 48px; }
+
+/* Notification count: a round pink badge with a white number, popping in. */
+.m-badge { background: #ec4899; border-radius: 999px; box-shadow: 0 0 0 2px #fff; animation: m-pop .35s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes m-pop { from { transform: scale(0); } to { transform: scale(1); } }
+
+/* Motion: screens rise in, their blocks one after another; buttons and rows answer a tap. */
+.m-main > * { animation: m-rise .38s cubic-bezier(.22, 1, .36, 1) both; }
+.m-main > *:nth-child(2) { animation-delay: .04s; }
+.m-main > *:nth-child(3) { animation-delay: .08s; }
+.m-main > *:nth-child(4) { animation-delay: .12s; }
+.m-main > *:nth-child(5) { animation-delay: .16s; }
+.m-main > *:nth-child(n+6) { animation-delay: .2s; }
+@keyframes m-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.m-btn, .m-row, .m-chip, .m-icon-btn, .m-fab, .m-card a, .m-tabbar a { transition: transform .12s ease, background-color .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+.m-btn:active, .m-chip:active, .m-icon-btn:active, .m-fab:active { transform: scale(.96); }
+.m-row:active { background: rgba(11, 31, 58, .05); }
+.m-tabbar a[aria-current="page"] svg { animation: m-tab .4s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes m-tab { 0% { transform: scale(.8); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.m-sheet { animation-duration: .28s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-main > *, .m-badge, .m-tabbar a[aria-current="page"] svg, .m-sheet, .m-sheet-backdrop { animation: none !important; }
+  .m-btn:active, .m-chip:active, .m-icon-btn:active, .m-fab:active { transform: none; }
+}
