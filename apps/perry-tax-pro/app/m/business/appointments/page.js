@@ -3,6 +3,7 @@ import { bookingSettingsOf, getOwnProfile, listOwnerBookings, listStaff } from "
 import { queryCollection, TAX_TENANT } from "@/lib/firebase";
 import { zonedParts } from "@/lib/timezone";
 import Calendar from "@/components/mobile/Calendar";
+import { currencyOf } from "@/lib/regions";
 
 export const metadata = { title: "Agenda" };
 
@@ -21,6 +22,7 @@ export default async function Page({ searchParams }) {
     <Calendar
       bookings={bookings.filter((b) => b.status !== "CANCELLED")}
       timeZone={settings.timeZone}
+      currency={currencyOf(profile)}
       weekly={settings.weekly}
       staff={staff.filter((s) => s.active && s.bookable).map(({ id, name }) => ({ id, name }))}
       services={services.filter((s) => s.active !== false).map(({ id, name, durationMinutes, priceCents }) => ({ id, name, durationMinutes, priceCents }))}

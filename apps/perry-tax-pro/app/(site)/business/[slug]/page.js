@@ -12,6 +12,7 @@ import { TrackedLink } from "@/components/DirectoryTrack";
 import { countView } from "@/lib/directory-views";
 import { promoKey } from "@/lib/directory-shared";
 import QrWelcome from "@/components/QrWelcome";
+import { currencyOf } from "@/lib/regions";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 
@@ -101,7 +102,7 @@ export default async function BusinessProfilePage({ params, searchParams }) {
                       </div>
                     </div>
                     <div className="stack-sm" style={{ alignItems: "flex-end", flexShrink: 0 }}>
-                      <b className="num">{money(s.priceCents)}</b>
+                      <b className="num">{money(s.priceCents, currencyOf(profile))}</b>
                       <span className="pill"><Icon name="clock" size={12} />{s.durationMinutes} min</span>
                       {profile.publicBooking && <Link href={`${bookHref}?service=${s.id}`} className="btn btn-ghost btn-sm">Book</Link>}
                     </div>

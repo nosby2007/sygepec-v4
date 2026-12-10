@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { money } from "@/lib/billing";
+import { formatMoney } from "@/lib/regions";
 import { APP_SCHEMES } from "@/lib/app-mode";
 import { confirmInvoicePayment } from "@/lib/connect";
 
@@ -17,9 +17,9 @@ export default async function Page({ searchParams }) {
       ? { icon: "x", title: "Deposit not paid", text: "Nothing was charged. Without the deposit the time is released in about 30 minutes. You can book again whenever you are ready." }
       : { icon: "x", title: "Payment cancelled", text: "Nothing was charged. You can use the same link again to pay." }
     : result?.paid && result.deposit
-      ? { icon: "check", title: "You are booked", text: `Your ${money(result.amountCents)} deposit to ${result.business} is paid and your booking is saved. It counts toward the price. A receipt from Stripe is on its way to your email.` }
+      ? { icon: "check", title: "You are booked", text: `Your ${formatMoney(result.amountCents, result.currency)} deposit to ${result.business} is paid and your booking is saved. It counts toward the price. A receipt from Stripe is on its way to your email.` }
     : result?.paid
-      ? { icon: "check", title: "Payment received", text: `Thank you. ${money(result.amountCents)} was paid to ${result.business}. A receipt from Stripe is on its way to your email.` }
+      ? { icon: "check", title: "Payment received", text: `Thank you. ${formatMoney(result.amountCents, result.currency)} was paid to ${result.business}. A receipt from Stripe is on its way to your email.` }
       : result
         ? { icon: "clock", title: "Payment processing", text: `Your payment to ${result.business} is still being confirmed. Refresh this page in a minute.` }
         : { icon: "alert", title: "We could not find this payment", text: "If you were charged, your receipt from Stripe is the proof of payment. Contact the business with it." };

@@ -7,6 +7,7 @@ import { dollars, shortDay } from "@/components/mobile/format";
 import InviteClients from "@/components/mobile/InviteClients";
 import WebPlansLink from "@/components/mobile/WebPlansLink";
 import { ShareButton } from "@/components/mobile/ProfileTools";
+import { currencyOf } from "@/lib/regions";
 
 export const metadata = { title: "Grow" };
 
@@ -103,7 +104,7 @@ export default async function Page() {
         <div className="m-stats">
           <div><span>This year</span><b>{onlineYtd.length}</b></div>
           <div><span>Completed</span><b>{onlineYtd.filter((b) => b.status === "COMPLETED").length}</b></div>
-          <div><span>Value</span><b>{dollars(onlineYtd.filter((b) => b.status === "COMPLETED").reduce((a, b) => a + (b.price_cents || 0), 0))}</b></div>
+          <div><span>Value</span><b>{dollars(onlineYtd.filter((b) => b.status === "COMPLETED").reduce((a, b) => a + (b.price_cents || 0), 0), currencyOf(h.profile))}</b></div>
         </div>
       </div>
 

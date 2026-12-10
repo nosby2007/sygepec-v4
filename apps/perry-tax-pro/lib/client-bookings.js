@@ -6,6 +6,7 @@ import { getDocument, isConflict, queryCollection, setDocument, TAX_TENANT } fro
 import { safeId } from "@/lib/security";
 import { clientBookingRecord, clientFeedbackId, clientFeedbackRecord } from "@/lib/client-app";
 import { addressLine } from "@/lib/business-display";
+import { currencyOf } from "@/lib/regions";
 
 // Bookings a signed-in client makes in the app. The booking itself is the same guest booking
 // the public page makes (same rules, same manage link); the client additionally keeps a
@@ -59,6 +60,7 @@ async function openRow(session, row, nowMs) {
     startMs: b.start_ms,
     minutes: b.duration_minutes,
     priceCents: b.price_cents,
+    currency: currencyOf(profile),
     status: b.status,
     timeZone: b.time_zone || settings.timeZone,
     canChange: guestCanChange({ status: b.status, startMs: b.start_ms }, settings, nowMs),

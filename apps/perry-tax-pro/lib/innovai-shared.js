@@ -6,6 +6,7 @@
 // The model only ever answers in a fixed JSON shape; everything it returns is cleaned
 // here before use, and facts (scores, prices, open times) come from our data, not from it.
 import { DIRECTORY_CATEGORIES, entryScore, isCategory } from "@/lib/directory-shared";
+import { countryInfo, currencyOf, regionName } from "@/lib/regions";
 
 export const DAILY_LIMIT = 40;
 export const MAX_MESSAGE = 600;
@@ -45,8 +46,11 @@ export function coachFacts({ profile, services = [], staffCount = 0, customers =
   return {
     business: clean(profile?.name, 80),
     category: DIRECTORY_CATEGORIES.find((c) => c.slug === profile?.category)?.label || "",
-    city: clean([profile?.city, profile?.state].filter(Boolean).join(", "), 60),
+    city: clean([profile?.city, regionName(profile?.state, profile) || profile?.state].filter(Boolean).join(", "), 60),
     tagline: clean(profile?.tagline, 140),
+    country: countryInfo(profile).label,
+    // Prices are in this currency (whole units, despite the field name).
+    currency: currencyOf(profile),
     onlineBooking: profile?.publicBooking === true,
     services: services.filter((s) => s.active !== false).slice(0, 25).map((s) => ({ name: clean(s.name, 60), priceDollars: Math.round((s.priceCents || 0) / 100), minutes: s.durationMinutes || null })),
     team: staffCount,

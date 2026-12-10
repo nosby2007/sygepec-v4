@@ -13,7 +13,7 @@ const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.key, s.label]));
 const letterOf = (name) => (/^[a-z]/i.test(name) ? name[0].toUpperCase() : "#");
 
 // Client book: A–Z list with search and a letter index, or groups by stage and tag.
-export default function ClientList({ customers }) {
+export default function ClientList({ customers, currency = "USD" }) {
   const router = useRouter();
   const [view, setView] = useState("list");
   const [query, setQuery] = useState("");
@@ -96,14 +96,14 @@ export default function ClientList({ customers }) {
       )}
 
       <button type="button" className="m-fab wide" onClick={() => { tap(); setEditing({}); }}><Icon name="plus" size={22} stroke={2} /> New client</button>
-      {open && <ClientSheet client={open} onClose={() => setOpen(null)} onEdit={() => { setEditing(open); setOpen(null); }} />}
+      {open && <ClientSheet client={open} currency={currency} onClose={() => setOpen(null)} onEdit={() => { setEditing(open); setOpen(null); }} />}
       {importing && <Sheet title="Import clients" onClose={() => setImporting(false)}><CustomerImport variant="mobile" onDone={() => router.refresh()} /></Sheet>}
       {editing && <ClientForm client={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
     </main>
   );
 }
 
-function ClientSheet({ client: c, onClose, onEdit }) {
+function ClientSheet({ client: c, currency, onClose, onEdit }) {
   const [notes, setNotes] = useState(null);
   const [note, setNote] = useState({ kind: "NOTE", text: "" });
   const [state, setState] = useState({});
@@ -137,7 +137,7 @@ function ClientSheet({ client: c, onClose, onEdit }) {
       <div className="m-stats" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
         <div><span>Visits</span><b>{c.visits}</b></div>
         <div><span>Last visit</span><b>{c.lastVisitMs ? shortDay(c.lastVisitMs) : "—"}</b></div>
-        <div><span>Spent</span><b>{dollars(c.valueCents)}</b></div>
+        <div><span>Spent</span><b>{dollars(c.valueCents, currency)}</b></div>
       </div>
       <div className="m-line m-gap"><span>Stage</span><b>{STAGE_LABEL[c.stage] || c.stage}</b></div>
       {c.nextVisitMs && <div className="m-line"><span>Next visit</span><b>{shortDay(c.nextVisitMs)}</b></div>}

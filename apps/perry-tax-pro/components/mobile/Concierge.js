@@ -49,7 +49,7 @@ export default function Concierge({ initial = "" }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {r.logoPath ? <img src={mediaUrl(r.logoPath)} alt="" /> : initials(r.name)}
                   </div>
-                  <div style={{ minWidth: 0 }}><h3 style={{ margin: 0 }}>{r.name}</h3><p style={{ margin: 0 }}>{r.service.name} · {dollars(r.service.priceCents)} · {r.service.minutes} min{r.city ? ` · ${r.city}` : ""}</p></div>
+                  <div style={{ minWidth: 0 }}><h3 style={{ margin: 0 }}>{r.name}</h3><p style={{ margin: 0 }}>{r.service.name} · {dollars(r.service.priceCents, r.service.currency)} · {r.service.minutes} min{r.city ? ` · ${r.city}` : ""}</p></div>
                 </div>
               </div>
               {r.slots.length > 0 ? (

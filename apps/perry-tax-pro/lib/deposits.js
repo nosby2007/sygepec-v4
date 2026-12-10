@@ -4,6 +4,7 @@ import { commitWrites, deleteWrite, getDocument, queryCollection, replaceWrite, 
 import { serviceToken } from "@/lib/service-identity";
 import { call } from "@/lib/stripe";
 import { clampPercent } from "@/lib/tax-reserve";
+import { currencyOf } from "@/lib/regions";
 
 // Booking deposits. A business can ask clients to pay part of the price when they book
 // (taxPayouts/{uid}.depositPercent, set under Plan & payments). The client pays on the
@@ -48,7 +49,7 @@ export async function startDeposit({ bookingId, booking, profile, plan, manageUr
   const checkout = await call("POST", "/checkout/sessions", {
     mode: "payment",
     customer_email: booking.customerEmail || undefined,
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: plan.cents, product_data: { name: `${profile.name}: ${description}` } } }],
+    line_items: [{ quantity: 1, price_data: { currency: currencyOf(profile).toLowerCase(), unit_amount: plan.cents, product_data: { name: `${profile.name}: ${description}` } } }],
     metadata: { tenantId: TAX_TENANT, kind: "BOOKING_DEPOSIT", bookingId, ownerUid: booking.businessId },
     payment_intent_data: { description: `${profile.name}: ${description} (${booking.customerName})` },
     expires_at: expiresAt,
@@ -60,7 +61,7 @@ export async function startDeposit({ bookingId, booking, profile, plan, manageUr
   await Promise.all([
     setDocument(`taxBizPayments/${checkout.id}`, {
       tenantId: TAX_TENANT, kind: "BOOKING_DEPOSIT", clientId: booking.businessId, bookingId, invoiceId: null,
-      customerName: booking.customerName, description, amountCents: plan.cents,
+      customerName: booking.customerName, description, amountCents: plan.cents, currency: currencyOf(profile),
       setAsidePercent: clampPercent(plan.payout.defaultPercent), status: "OPEN", stripeAccountId: acct, createdAt: now,
     }, token),
     setDocument(`bizDeposits/${bookingId}`, {

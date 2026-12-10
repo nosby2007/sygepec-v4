@@ -1,7 +1,10 @@
 import AppShell from "@/components/AppShell";
 import SurveyPrompt from "@/components/survey/SurveyPrompt";
 import InnovAIBubble from "@/components/InnovAIBubble";
-import { appMode, requireRole } from "@/lib/auth";
+import { CurrencyProvider } from "@/components/CurrencyProvider";
+import { appMode, getFirebaseSession, requireRole } from "@/lib/auth";
+import { getOwnProfile } from "@/lib/business-booking";
+import { currencyOf } from "@/lib/regions";
 
 export const metadata = { title: "Client Portal", robots: { index: false } };
 
@@ -35,5 +38,8 @@ const businessLinks = [
 
 export default async function PortalLayout({ children }) {
   const [s, app] = await Promise.all([requireRole("CLIENT"), appMode()]);
-  return <AppShell links={s.accountType === "BUSINESS" ? businessLinks : taxLinks} user={s} app={app}>{children}<SurveyPrompt /><InnovAIBubble /></AppShell>;
+  // A business's own screens show its currency (AED for a UAE business).
+  const business = s.accountType === "BUSINESS";
+  const currency = business ? currencyOf(await getOwnProfile(await getFirebaseSession()).catch(() => null)) : "USD";
+  return <AppShell links={business ? businessLinks : taxLinks} user={s} app={app}><CurrencyProvider currency={currency}>{children}</CurrencyProvider><SurveyPrompt /><InnovAIBubble /></AppShell>;
 }

@@ -89,7 +89,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           <div className="choice-grid" role="radiogroup" aria-label="Service">
             {services.map((s) => (
               <button type="button" key={s.id} role="radio" aria-checked={serviceId === s.id} id={`svc-${s.id}`} className={`choice ${serviceId === s.id ? "active" : ""}`} onClick={() => choose(setServiceId)(s.id)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
-                <b>{s.name}</b><span className="small muted">{money(s.priceCents)} · {s.durationMinutes} min</span>
+                <b>{s.name}</b><span className="small muted">{money(s.priceCents, business.currency)} · {s.durationMinutes} min</span>
               </button>
             ))}
           </div>
@@ -124,7 +124,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           <div className="kicker"><Icon name="calendar" size={14} /> Your booking</div>
           <div className="breakdown">
             <div><span>Service</span><b>{service?.name}</b></div>
-            <div><span>Price</span><b>{money(service?.priceCents)}</b></div>
+            <div><span>Price</span><b>{money(service?.priceCents, business.currency)}</b></div>
             <div><span>Length</span><b>{service?.durationMinutes} min</b></div>
             <div><span>With</span><b>{team.find((p) => p.id === staffId)?.name || "Anyone available"}</b></div>
             <div><span>When</span><b>{slot ? `${formatInZone(slot.start, availability.timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${availability.zoneLabel}` : "Pick a time"}</b></div>
@@ -132,12 +132,12 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           {state.error && <div className="alert alert-error mt-sm"><Icon name="alert" size={16} />{state.error}</div>}
           {optional && (
             <div className="choice-grid mt-sm" role="radiogroup" aria-label="How do you want to pay?">
-              <button type="button" role="radio" aria-checked={payNow} className={`choice ${payNow ? "active" : ""}`} onClick={() => setPayNow(true)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><b>Pay {money(deposit)} now</b><span className="small muted">Your time is guaranteed</span></button>
+              <button type="button" role="radio" aria-checked={payNow} className={`choice ${payNow ? "active" : ""}`} onClick={() => setPayNow(true)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><b>Pay {money(deposit, business.currency)} now</b><span className="small muted">Your time is guaranteed</span></button>
               <button type="button" role="radio" aria-checked={!payNow} className={`choice ${!payNow ? "active" : ""}`} onClick={() => setPayNow(false)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><b>Pay at the visit</b><span className="small muted">Nothing to pay today</span></button>
             </div>
           )}
-          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : paying ? `Book and pay ${money(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-          {paying && <p className="small muted" style={{ marginTop: 8 }}>{optional ? `You pay ${money(deposit)} next` : `${business.name} asks a ${money(deposit)} deposit to hold your time. You pay it next`}, on a secure page (card, Apple Pay, Google Pay or Cash App Pay). It counts toward the price.</p>}
+          <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : paying ? `Book and pay ${money(deposit, business.currency)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+          {paying && <p className="small muted" style={{ marginTop: 8 }}>{optional ? `You pay ${money(deposit, business.currency)} next` : `${business.name} asks a ${money(deposit, business.currency)} deposit to hold your time. You pay it next`}, on a secure page {business.currency === "AED" ? "(card, Apple Pay or Google Pay)" : "(card, Apple Pay, Google Pay or Cash App Pay)"}. It counts toward the price.</p>}
           <div className="secure-note" style={{ justifyContent: "center" }}><Icon name="shield" size={14} /> Payment, if any, is handled by the business</div>
         </div>
       </aside>

@@ -47,7 +47,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
       <div className="m-empty" style={{ paddingTop: 60 }}>
         <div className="m-orb teal" style={{ margin: "0 auto" }}><Icon name="card" size={32} /></div>
         <b style={{ fontSize: 24 }}>Pay your deposit</b>
-        <p>Your time is held for 30 minutes while you pay the {dollars(state.paying.depositCents)} deposit. Then come back to the app.</p>
+        <p>Your time is held for 30 minutes while you pay the {dollars(state.paying.depositCents, business.currency)} deposit. Then come back to the app.</p>
         <div className="m-btns m-gap">
           <a className="m-btn teal" href={state.paying.depositUrl}>Open the payment page</a>
           <Link className="m-btn ghost" href="/m/client/bookings">See my bookings</Link>
@@ -79,7 +79,7 @@ export default function ClientBooking({ slug, business, services, staff, presele
         {services.map((s) => (
           <button key={s.id} type="button" className="m-row" aria-pressed={serviceId === s.id} onClick={() => { setServiceId(s.id); setStaffId(""); setSlot(null); }}>
             <span className="m-row-icon" style={{ color: serviceId === s.id ? "var(--teal-2)" : "var(--faint)" }}><Icon name={serviceId === s.id ? "check" : "layers"} size={22} /></span>
-            <span className="m-row-text"><b>{s.name}</b><span>{s.durationMinutes} min · {dollars(s.priceCents)}</span></span>
+            <span className="m-row-text"><b>{s.name}</b><span>{s.durationMinutes} min · {dollars(s.priceCents, business.currency)}</span></span>
           </button>
         ))}
       </div>
@@ -107,18 +107,18 @@ export default function ClientBooking({ slug, business, services, staff, presele
       </div>
 
       <div className="m-card">
-        <div className="m-line" style={{ paddingTop: 0 }}><span>{service?.name}</span><b>{dollars(service?.priceCents)}</b></div>
+        <div className="m-line" style={{ paddingTop: 0 }}><span>{service?.name}</span><b>{dollars(service?.priceCents, business.currency)}</b></div>
         {deposit > 0 && !required && (
           <div className="m-pay-choice" role="radiogroup" aria-label="How do you want to pay?">
-            <button type="button" role="radio" aria-checked={payNow} onClick={() => setPayNow(true)}><b>Pay {dollars(deposit)} now</b><span>Your time is guaranteed. It counts toward the price.</span></button>
+            <button type="button" role="radio" aria-checked={payNow} onClick={() => setPayNow(true)}><b>Pay {dollars(deposit, business.currency)} now</b><span>Your time is guaranteed. It counts toward the price.</span></button>
             <button type="button" role="radio" aria-checked={!payNow} onClick={() => setPayNow(false)}><b>Pay at the visit</b><span>Nothing to pay today.</span></button>
           </div>
         )}
-        {deposit > 0 && required && <div className="m-line"><span>Deposit to book</span><b>{dollars(deposit)}</b></div>}
+        {deposit > 0 && required && <div className="m-line"><span>Deposit to book</span><b>{dollars(deposit, business.currency)}</b></div>}
         <div className="m-line" style={{ borderBottom: 0 }}><span>When</span><b>{slot ? `${formatInZone(slot.start, slot.zone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Pick a time"}</b></div>
         {state.error && <div className="m-alert">{state.error}</div>}
-        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : paying ? `Book and pay ${dollars(deposit)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {paying ? `You pay the ${dollars(deposit)} deposit now by card, Apple Pay, Google Pay or Cash App Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
+        <button type="button" className="m-btn teal m-gap" disabled={!slot || state.busy} onClick={book}>{state.busy ? "Booking…" : paying ? `Book and pay ${dollars(deposit, business.currency)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
+        <p className="m-sub" style={{ margin: "10px 0 0", fontSize: 13 }}>Your name, email and phone go to {business.name} for this booking only. {paying ? `You pay the ${dollars(deposit, business.currency)} deposit now by card, Apple Pay${business.currency === "AED" ? "" : ", Cash App Pay"} or Google Pay; it counts toward the price, and the rest is paid at the business.` : "Pay at the business."}</p>
       </div>
     </>
   );

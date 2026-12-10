@@ -4,6 +4,7 @@
 // card would show, because email and text are not private channels.
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import { mediaUrl } from "@/lib/business-display";
+import { isUae, regionName } from "@/lib/regions";
 
 const durationLabel = (minutes) => {
   const h = Math.floor(minutes / 60);
@@ -39,6 +40,10 @@ const SITE_DEFAULT = "https://innovacaresoftware.com";
 const abs = (site, path) => (path ? (/^https?:\/\//.test(path) ? path : `${site || SITE_DEFAULT}${path}`) : "");
 
 export function fullAddress(profile) {
+  if (isUae(profile)) {
+    const emirate = regionName(profile?.state, "AE");
+    return [profile?.address, profile?.city, emirate && emirate !== profile?.city ? emirate : "", "UAE"].filter(Boolean).join(", ");
+  }
   const cityLine = [profile?.city, [profile?.state, profile?.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return [profile?.address, cityLine].filter(Boolean).join(", ");
 }

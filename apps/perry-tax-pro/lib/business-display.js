@@ -1,4 +1,5 @@
 import { displayCity, displayState } from "@/lib/directory-shared";
+import { COUNTRIES, formatMoney, isUae, regionName } from "@/lib/regions";
 // Presentation helpers shared by public business pages and the owner's screens.
 
 export const WEEK = [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [0, "Sunday"]];
@@ -15,11 +16,19 @@ export function weeklySummary(weekly = {}) {
   });
 }
 
-export const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents || 0) / 100);
+// currency: "USD" (default) or the business's own, from currencyOf(profile).
+export const money = (cents, currency = "USD") => formatMoney(cents, currency);
 
 export const mediaUrl = (path) => (path ? `/api/public/media/${path}` : null);
 
+// "12 Main St, Macon, GA 31201" in the US; "Al Wahda Mall, Abu Dhabi, United Arab Emirates"
+// in the Emirates (the emirate is named, never its two-letter code, and no ZIP).
 export function addressLine(profile) {
+  if (isUae(profile)) {
+    const emirate = regionName(profile.state, "AE");
+    const city = displayCity(profile.city);
+    return [profile.address, city, emirate && emirate !== city ? emirate : "", COUNTRIES.AE.label].filter(Boolean).join(", ");
+  }
   return [profile.address, [displayCity(profile.city), [displayState(profile.state), profile.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
 }
 

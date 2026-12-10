@@ -1,5 +1,6 @@
 import { getFirebaseSession } from "@/lib/auth";
-import { listOwnerBookings } from "@/lib/business-booking";
+import { getOwnProfile, listOwnerBookings } from "@/lib/business-booking";
+import { currencyOf, vatOf } from "@/lib/regions";
 import { getPayout } from "@/lib/connect";
 import { queryCollection, TAX_TENANT } from "@/lib/firebase";
 import { safeId } from "@/lib/security";
@@ -11,11 +12,12 @@ export default async function Page({ searchParams }) {
   const session = await getFirebaseSession();
   const mine = [["ownerUid", "EQUAL", session.uid], ["tenantId", "EQUAL", TAX_TENANT]];
   const bookingId = safeId((await searchParams)?.booking);
-  const [services, customers, payout, bookings] = await Promise.all([
+  const [services, customers, payout, bookings, profile] = await Promise.all([
     queryCollection("taxBusinessServices", session.idToken, { filters: mine, limit: 500 }),
     queryCollection("taxBusinessCustomers", session.idToken, { filters: mine, limit: 1000 }).catch(() => []),
     getPayout(session.uid),
     bookingId ? listOwnerBookings(session) : [],
+    getOwnProfile(session),
   ]);
   const booking = bookings.find((b) => b.id === bookingId) || null;
   const clients = customers.filter((c) => c.source !== "walk-in").map(({ id, name, phone, email }) => ({ id, name, phone: phone || "", email: email || "" })).sort((a, b) => a.name.localeCompare(b.name));
@@ -32,6 +34,8 @@ export default async function Page({ searchParams }) {
       clients={clients}
       cardReady={Boolean(payout?.chargesEnabled)}
       fromBooking={fromBooking}
+      currency={currencyOf(profile)}
+      vatPercent={vatOf(profile).percent}
     />
   );
 }

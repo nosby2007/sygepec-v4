@@ -13,6 +13,7 @@ import { cleanEmail, cleanText, safeId } from "@/lib/security";
 import { seal, unseal } from "@/lib/sealed";
 import { planImport } from "@/lib/customer-import";
 import { formatInZone, zonedParts } from "@/lib/timezone";
+import { countryOf, normalizePhone } from "@/lib/regions";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 const OPT_OUT = "marketing-opt-out";
@@ -80,6 +81,11 @@ export function parseCustomer(input) {
 
 export async function saveCustomer(session, rawId, input) {
   const { customer, errors } = parseCustomer(input);
+  // A UAE business's clients: "050 123 4567" is saved as +97150…, so texts can reach it.
+  if (customer.phone && !customer.phone.startsWith("+")) {
+    const country = countryOf(await getOwnProfile(session).catch(() => null));
+    customer.phone = normalizePhone(customer.phone, country);
+  }
   if (errors.length) throw new BusinessError(errors.join(" "));
   const now = new Date().toISOString();
   if (!rawId) {

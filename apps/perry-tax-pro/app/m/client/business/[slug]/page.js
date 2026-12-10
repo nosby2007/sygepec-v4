@@ -11,6 +11,7 @@ import { addressLine, mediaUrl, weeklySummary } from "@/lib/business-display";
 import { averageRating } from "@/lib/client-app";
 import { isFavorite } from "@/lib/client-favorites";
 import { listPortfolio } from "@/lib/portfolio";
+import { currencyOf } from "@/lib/regions";
 
 export async function generateMetadata({ params }) {
   const profile = await resolveBusiness((await params).slug);
@@ -66,7 +67,7 @@ export default async function Page({ params }) {
                   <span>{s.durationMinutes} min{s.description ? ` · ${s.description.slice(0, 80)}` : ""}</span>
                 </div>
                 <div className="m-right" style={{ flex: "none", display: "grid", gap: 6, justifyItems: "end" }}>
-                  <b>{dollars(s.priceCents)}</b>
+                  <b>{dollars(s.priceCents, currencyOf(profile))}</b>
                   {profile.publicBooking && <Link className="m-btn small teal" href={book(s.id)}>Book</Link>}
                 </div>
               </div>

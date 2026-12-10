@@ -85,7 +85,7 @@ function BookingSheet({ booking: b, onClose }) {
       </div>
       <div className="m-line"><span>Status</span><span className={`m-pill ${b.status}`}>{BOOKING_STATUS_LABEL[b.status] || b.status}</span></div>
       {b.minutes > 0 && <div className="m-line"><span>Length</span><b>{b.minutes} min</b></div>}
-      {b.priceCents > 0 && <div className="m-line"><span>Price</span><b>{dollars(b.priceCents)}</b></div>}
+      {b.priceCents > 0 && <div className="m-line"><span>Price</span><b>{dollars(b.priceCents, b.currency)}</b></div>}
       {b.staffName && <div className="m-line"><span>With</span><b>{b.staffName}</b></div>}
 
       <div className="m-chips m-gap">

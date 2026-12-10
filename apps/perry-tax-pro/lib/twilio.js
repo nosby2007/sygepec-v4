@@ -42,11 +42,14 @@ export function twilioSmsConfigured() {
 const basicAuth = (c) => `Basic ${Buffer.from(`${c.keySid}:${c.keySecret}`).toString("base64")}`;
 
 // US numbers as typed by people ("(555) 010-2000", "555.010.2000", "1 555…") become
-// E.164; numbers already in +country form are kept. Anything else is refused.
+// E.164; numbers already in +country form are kept. Anything else is refused. UAE
+// numbers are saved as +971… when they are typed (lib/regions.js normalizePhone).
 export function toE164(value) {
   const text = String(value || "").trim();
   const digits = text.replace(/\D/g, "");
   if (text.startsWith("+")) return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  // "00971 50…": the international prefix used outside North America.
+  if (digits.startsWith("00")) return digits.length >= 10 && digits.length <= 17 ? `+${digits.slice(2)}` : null;
   if (digits.length === 10) return `+1${digits}`;
   if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
   return null;

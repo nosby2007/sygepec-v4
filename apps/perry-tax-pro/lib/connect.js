@@ -4,6 +4,7 @@ import { getDocument, queryCollection, setDocument, TAX_TENANT } from "@/lib/fir
 import { serviceToken } from "@/lib/service-identity";
 import { call, StripeError, stripeConfigured } from "@/lib/stripe";
 import { cleanText, safeId } from "@/lib/security";
+import { countryOf, currencyOf, vatOf } from "@/lib/regions";
 import { DEFAULT_SET_ASIDE_PERCENT, clampPercent, periodOf, reserveFor, setAsideCents } from "@/lib/tax-reserve";
 
 // Business payouts through Stripe Connect (Express accounts). Each business connects its
@@ -81,9 +82,11 @@ export async function startConnect(session, app = null) {
   }
   if (!accountId) {
     const profile = await getDocument(`bizProfiles/${session.uid}`, session.idToken).catch(() => null);
+    // A UAE salon gets a UAE account (it needs a trade license on Stripe's form); its
+    // customers then pay in dirhams, as direct charges on that account.
     const account = await call("POST", "/accounts", {
       type: "express",
-      country: "US",
+      country: countryOf(profile),
       email: session.email,
       capabilities: { card_payments: { requested: "true" }, transfers: { requested: "true" } },
       // Filled in from the business page, so the owner has less to type on Stripe's form.
@@ -191,11 +194,14 @@ export async function invoicePayLink(session, rawInvoiceId, rawServiceId) {
   const percent = clampPercent(serviceId && payout.serviceRates?.[serviceId] != null ? payout.serviceRates[serviceId] : payout.defaultPercent);
   const profile = await getDocument(`bizProfiles/${session.uid}`, session.idToken).catch(() => null);
   const acct = payout.stripeAccountId;
+  const currency = currencyOf(profile);
+  const vat = vatOf(profile);
+  const vatNote = vat.registered ? ` (incl. ${vat.percent}% VAT${vat.trn ? `, TRN ${vat.trn}` : ""})` : "";
   const checkout = await call("POST", "/checkout/sessions", {
     mode: "payment",
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: invoice.amountCents, product_data: { name: cleanText(invoice.description, 200) } } }],
+    line_items: [{ quantity: 1, price_data: { currency: currency.toLowerCase(), unit_amount: invoice.amountCents, product_data: { name: cleanText(invoice.description, 200) } } }],
     metadata: { tenantId: TAX_TENANT, kind: "BUSINESS_INVOICE", invoiceId, ownerUid: session.uid, setAsidePercent: String(percent), serviceId: serviceId || "" },
-    payment_intent_data: { description: `${profile?.name || "Invoice"}: ${cleanText(invoice.description, 120)}` },
+    payment_intent_data: { description: `${profile?.name || "Invoice"}: ${cleanText(invoice.description, 120)}${vatNote}` },
     success_url: `${SITE}/pay/thanks?session_id={CHECKOUT_SESSION_ID}&acct=${acct}`,
     cancel_url: `${SITE}/pay/thanks?cancelled=1`,
   }, fetch, acct).catch(async (error) => {
@@ -208,7 +214,7 @@ export async function invoicePayLink(session, rawInvoiceId, rawServiceId) {
   });
   await setDocument(`taxBizPayments/${checkout.id}`, {
     tenantId: TAX_TENANT, clientId: session.uid, invoiceId, customerName: invoice.customerName, description: invoice.description,
-    amountCents: invoice.amountCents, setAsidePercent: percent, status: "OPEN", stripeAccountId: acct, createdAt: new Date().toISOString(),
+    amountCents: invoice.amountCents, currency, setAsidePercent: percent, status: "OPEN", stripeAccountId: acct, createdAt: new Date().toISOString(),
   }, token);
   return { url: checkout.url, expiresAt: checkout.expires_at ? new Date(checkout.expires_at * 1000).toISOString() : null };
 }
@@ -222,7 +228,7 @@ export async function confirmInvoicePayment(sessionId, acct) {
   const record = await getDocument(`taxBizPayments/${id}`, token).catch(() => null);
   if (!record || record.stripeAccountId !== acct) return null;
   const profile = await getDocument(`bizProfiles/${record.clientId}`, token).catch(() => null);
-  const result = { business: profile?.name || "the business", amountCents: record.amountCents, paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
+  const result = { business: profile?.name || "the business", amountCents: record.amountCents, currency: record.currency || currencyOf(profile), paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
   if (result.paid) return result;
   const checkout = await call("GET", `/checkout/sessions/${encodeURIComponent(id)}`, null, fetch, acct).catch(() => null);
   if (!checkout || checkout.payment_status !== "paid" || checkout.amount_total !== record.amountCents) return result;
@@ -246,8 +252,11 @@ export async function confirmInvoicePayment(sessionId, acct) {
 }
 
 // The current estimated-tax period for one business: income, what to set aside, due date.
+// null for a business outside the US: IRS estimated tax does not apply to it.
 export async function reserveSummary(uid, nowMs = Date.now()) {
   const token = await serviceToken();
+  const profile = await getDocument(`bizProfiles/${safeId(uid)}`, token).catch(() => null);
+  if (countryOf(profile) !== "US") return null;
   const period = periodOf(nowMs);
   const year = Number(period.start.slice(0, 4));
   const [payout, entries, payments] = await Promise.all([

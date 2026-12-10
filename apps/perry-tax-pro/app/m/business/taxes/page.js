@@ -29,9 +29,9 @@ export default async function Page() {
         <h3>{t.year} so far</h3>
         <p>From your books: payments taken in the app, invoices paid online and what you add by hand.</p>
         <div className="m-stats" style={{ borderColor: "rgba(16,32,64,.15)" }}>
-          <div><span>Income</span><b>{dollars(t.books.incomeCents)}</b></div>
-          <div><span>Expenses</span><b>{dollars(t.books.expenseCents)}</b></div>
-          <div><span>Profit</span><b>{dollars(t.books.netCents)}</b></div>
+          <div><span>Income</span><b>{dollars(t.books.incomeCents, t.currency)}</b></div>
+          <div><span>Expenses</span><b>{dollars(t.books.expenseCents, t.currency)}</b></div>
+          <div><span>Profit</span><b>{dollars(t.books.netCents, t.currency)}</b></div>
         </div>
       </div>
 
@@ -40,14 +40,14 @@ export default async function Page() {
           <div className="m-card-row">
             <span className="m-orb blue"><Icon name="wallet" size={26} /></span>
             <div style={{ flex: 1 }}>
-              <h3>Keep {dollars(r.setAsideCents)} aside</h3>
-              <p>Estimated tax for {r.period.label} ({r.defaultPercent}% of {dollars(r.incomeCents)} income). Next IRS payment due {r.period.due}.</p>
+              <h3>Keep {dollars(r.setAsideCents, t.currency)} aside</h3>
+              <p>Estimated tax for {r.period.label} ({r.defaultPercent}% of {dollars(r.incomeCents, t.currency)} income). Next IRS payment due {r.period.due}.</p>
             </div>
           </div>
         </div>
       )}
 
-      <div className="m-section"><h2>Business tax return</h2></div>
+      {t.us && <div className="m-section"><h2>Business tax return</h2></div>}
       {t.returns.map((x) => (
         <div key={x.id} className="m-card">
           <div className="m-card-row">
@@ -69,7 +69,7 @@ export default async function Page() {
       <div className="m-list">
         <Row href="/portal/business" icon="book" title="Bookkeeping" text={`${t.books.count} entries this year. Add income, expenses and receipts.`} />
         <Row href="/portal/business/accounting" icon="bars" title="Accounting & year-end" text="Reconcile, correct entries and send the year to your preparer." />
-        <Row href="/portal/business/plan" icon="percent" title="Tax set-aside rates" text="Choose how much of each payment to keep for taxes." />
+        {t.us && <Row href="/portal/business/plan" icon="percent" title="Tax set-aside rates" text="Choose how much of each payment to keep for taxes." />}
       </div>
     </main>
   );

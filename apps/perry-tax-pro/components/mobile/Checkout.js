@@ -7,13 +7,15 @@ import Icon from "@/components/Icon";
 import Sheet from "@/components/mobile/Sheet";
 import { api, tap } from "@/components/mobile/native";
 import { dollars, initials } from "@/components/mobile/format";
+import { includedVat } from "@/lib/regions";
 
 const TIPS = [0, 15, 20, 25];
 const toCents = (v) => Math.round((Number(v) || 0) * 100);
 
 // Point-of-sale checkout: client (or walk-in), items, discount, tip, then card (Stripe
 // payment page shown as a QR code or opened here) or cash.
-export default function Checkout({ services, clients, cardReady, fromBooking }) {
+export default function Checkout({ services, clients, cardReady, fromBooking, currency = "USD", vatPercent = 0 }) {
+  const symbol = currency === "USD" ? "$" : currency;
   const router = useRouter();
   const [client, setClient] = useState(fromBooking?.customerId ? clients.find((c) => c.id === fromBooking.customerId) : null);
   const [lines, setLines] = useState(fromBooking ? [fromBooking.line] : []);
@@ -31,6 +33,8 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
   const off = !discount ? 0 : discount.type === "PERCENT" ? Math.round((subtotal * Math.min(100, discount.value)) / 100) : Math.min(subtotal, toCents(discount.value));
   const tip = customTip !== null ? toCents(customTip) : Math.round(((subtotal - off) * tipPercent) / 100);
   const total = subtotal - off + tip;
+  // UAE VAT is included in prices; a voluntary tip is outside it.
+  const vat = includedVat(subtotal - off, vatPercent);
 
   const pay = async (method) => {
     tap();
@@ -54,7 +58,7 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
     router.refresh();
   };
 
-  if (result) return <Done result={result} client={client} onNew={reset} />;
+  if (result) return <Done result={result} client={client} currency={currency} vat={vat} vatPercent={vatPercent} onNew={reset} />;
 
   return (
     <main className="m-main">
@@ -68,7 +72,7 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
 
       <div className="m-amount">
         <label htmlFor="m-amount">AMOUNT DUE</label>
-        <div><span>$</span>
+        <div><span>{symbol}</span>
           {lines.length ? <input id="m-amount" readOnly value={(total / 100).toFixed(2)} /> : (
             <input id="m-amount" inputMode="decimal" placeholder="0.00" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))} />
           )}
@@ -79,13 +83,14 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
         <div className="m-list m-gap-b">
           {lines.map((l, i) => (
             <div key={i} className="m-row">
-              <div className="m-row-text"><b>{l.qty > 1 ? `${l.qty} × ` : ""}{l.name}</b><span>{dollars(toCents(l.amount) * l.qty)}</span></div>
+              <div className="m-row-text"><b>{l.qty > 1 ? `${l.qty} × ` : ""}{l.name}</b><span>{dollars(toCents(l.amount) * l.qty, currency)}</span></div>
               <button type="button" className="m-icon-btn" aria-label={`Remove ${l.name}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button>
             </div>
           ))}
-          {off > 0 && <div className="m-row"><div className="m-row-text"><b>Discount</b><span>{discount.type === "PERCENT" ? `${discount.value}%` : "Amount"}</span></div><b>−{dollars(off)}</b><button type="button" className="m-icon-btn" aria-label="Remove discount" onClick={() => setDiscount(null)}><Icon name="x" size={16} /></button></div>}
-          {tip > 0 && <div className="m-row"><div className="m-row-text"><b>Tip</b></div><b>{dollars(tip)}</b></div>}
-          <div className="m-row"><div className="m-row-text"><b>Total</b></div><b style={{ fontSize: 20 }}>{dollars(total)}</b></div>
+          {off > 0 && <div className="m-row"><div className="m-row-text"><b>Discount</b><span>{discount.type === "PERCENT" ? `${discount.value}%` : "Amount"}</span></div><b>−{dollars(off, currency)}</b><button type="button" className="m-icon-btn" aria-label="Remove discount" onClick={() => setDiscount(null)}><Icon name="x" size={16} /></button></div>}
+          {tip > 0 && <div className="m-row"><div className="m-row-text"><b>Tip</b></div><b>{dollars(tip, currency)}</b></div>}
+          <div className="m-row"><div className="m-row-text"><b>Total</b></div><b style={{ fontSize: 20 }}>{dollars(total, currency)}</b></div>
+          {vat > 0 && <div className="m-row"><div className="m-row-text"><span>Includes VAT ({vatPercent}%)</span></div><span>{dollars(vat, currency)}</span></div>}
         </div>
       )}
 
@@ -100,12 +105,12 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
           <div className="m-chips m-gap-b">
             {TIPS.map((p) => (
               <button key={p} type="button" className="m-chip" aria-pressed={customTip === null && tipPercent === p} onClick={() => { setCustomTip(null); setTipPercent(p); }}>
-                {p ? dollars(Math.round(((subtotal - off) * p) / 100)) : "$0.00"}<small>{p ? `${p}%` : "No tip"}</small>
+                {p ? dollars(Math.round(((subtotal - off) * p) / 100), currency) : dollars(0, currency)}<small>{p ? `${p}%` : "No tip"}</small>
               </button>
             ))}
             <button type="button" className="m-chip" aria-pressed={customTip !== null} onClick={() => setCustomTip(customTip ?? "")}>…<small>Custom</small></button>
           </div>
-          {customTip !== null && <label className="m-field"><span>Tip amount ($)</span><input className="m-input" inputMode="decimal" value={customTip} onChange={(e) => setCustomTip(e.target.value.replace(/[^\d.]/g, ""))} /></label>}
+          {customTip !== null && <label className="m-field"><span>Tip amount ({symbol})</span><input className="m-input" inputMode="decimal" value={customTip} onChange={(e) => setCustomTip(e.target.value.replace(/[^\d.]/g, ""))} /></label>}
         </>
       )}
 
@@ -113,7 +118,7 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
       {total > 0 && (
         <div className="m-btns">
           {cardReady ? (
-            <button type="button" className="m-btn" disabled={!!state.busy} onClick={() => pay("CARD")}><Icon name="card" size={20} /> {state.busy === "CARD" ? "Preparing…" : `Charge card · ${dollars(total)}`}</button>
+            <button type="button" className="m-btn" disabled={!!state.busy} onClick={() => pay("CARD")}><Icon name="card" size={20} /> {state.busy === "CARD" ? "Preparing…" : `Charge card · ${dollars(total, currency)}`}</button>
           ) : (
             <div className="m-alert info">To take cards, connect your payment account in <Link href="/portal/business/plan">Plan &amp; payments</Link>. Cash works now.</div>
           )}
@@ -129,9 +134,9 @@ export default function Checkout({ services, clients, cardReady, fromBooking }) 
         <ClientPicker clients={clients} onPick={(c) => { setClient(c); setSheet(null); }} onClose={() => setSheet(null)} />
       )}
       {sheet === "item" && (
-        <ItemPicker services={services} onAdd={(line) => { setLines([...lines, ...(lines.length || !toCents(custom) ? [] : [{ name: "Custom amount", amount: Number(custom), qty: 1 }]), line]); setCustom(""); setSheet(null); }} onClose={() => setSheet(null)} />
+        <ItemPicker services={services} currency={currency} symbol={symbol} onAdd={(line) => { setLines([...lines, ...(lines.length || !toCents(custom) ? [] : [{ name: "Custom amount", amount: Number(custom), qty: 1 }]), line]); setCustom(""); setSheet(null); }} onClose={() => setSheet(null)} />
       )}
-      {sheet === "discount" && <DiscountSheet onApply={(d) => { setDiscount(d); setSheet(null); }} onClose={() => setSheet(null)} />}
+      {sheet === "discount" && <DiscountSheet symbol={symbol} onApply={(d) => { setDiscount(d); setSheet(null); }} onClose={() => setSheet(null)} />}
     </main>
   );
 }
@@ -152,7 +157,7 @@ function ClientPicker({ clients, onPick, onClose }) {
   );
 }
 
-function ItemPicker({ services, onAdd, onClose }) {
+function ItemPicker({ services, currency, symbol, onAdd, onClose }) {
   const [item, setItem] = useState({ name: "", amount: "", qty: 1 });
   return (
     <Sheet title="Add item" onClose={onClose}>
@@ -160,7 +165,7 @@ function ItemPicker({ services, onAdd, onClose }) {
         <div className="m-list m-gap-b">
           {services.map((s) => (
             <button key={s.id} type="button" className="m-row" onClick={() => onAdd({ name: s.name, amount: s.priceCents / 100, qty: 1, serviceId: s.id })}>
-              <div className="m-row-text"><b>{s.name}</b><span>{s.durationMinutes} min</span></div><b>{dollars(s.priceCents)}</b>
+              <div className="m-row-text"><b>{s.name}</b><span>{s.durationMinutes} min</span></div><b>{dollars(s.priceCents, currency)}</b>
             </button>
           ))}
         </div>
@@ -168,7 +173,7 @@ function ItemPicker({ services, onAdd, onClose }) {
       <div className="m-sub">Or a product or custom item</div>
       <label className="m-field"><span>Name</span><input className="m-input" maxLength={80} placeholder="e.g. Hair products" value={item.name} onChange={(e) => setItem({ ...item, name: e.target.value })} /></label>
       <div className="m-btns two">
-        <label className="m-field"><span>Price ($)</span><input className="m-input" inputMode="decimal" value={item.amount} onChange={(e) => setItem({ ...item, amount: e.target.value.replace(/[^\d.]/g, "") })} /></label>
+        <label className="m-field"><span>Price ({symbol})</span><input className="m-input" inputMode="decimal" value={item.amount} onChange={(e) => setItem({ ...item, amount: e.target.value.replace(/[^\d.]/g, "") })} /></label>
         <label className="m-field"><span>Quantity</span><input className="m-input" type="number" min={1} max={20} value={item.qty} onChange={(e) => setItem({ ...item, qty: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} /></label>
       </div>
       <button type="button" className="m-btn" disabled={!item.name.trim() || !(Number(item.amount) > 0)} onClick={() => onAdd({ name: item.name.trim(), amount: Number(item.amount), qty: item.qty })}>Add item</button>
@@ -176,7 +181,7 @@ function ItemPicker({ services, onAdd, onClose }) {
   );
 }
 
-function DiscountSheet({ onApply, onClose }) {
+function DiscountSheet({ symbol, onApply, onClose }) {
   const [d, setD] = useState({ type: "PERCENT", value: "" });
   return (
     <Sheet title="Discount" onClose={onClose}>
@@ -185,7 +190,7 @@ function DiscountSheet({ onApply, onClose }) {
         <button type="button" aria-pressed={d.type === "AMOUNT"} onClick={() => setD({ ...d, type: "AMOUNT" })}>Amount</button>
       </div>
       <div className="m-chips m-gap-b">{d.type === "PERCENT" && [10, 15, 20, 50].map((p) => <button key={p} type="button" className="m-chip" onClick={() => onApply({ type: "PERCENT", value: p })}>{p}%</button>)}</div>
-      <label className="m-field"><span>{d.type === "PERCENT" ? "Percent off" : "Amount off ($)"}</span><input className="m-input" inputMode="decimal" value={d.value} onChange={(e) => setD({ ...d, value: e.target.value.replace(/[^\d.]/g, "") })} /></label>
+      <label className="m-field"><span>{d.type === "PERCENT" ? "Percent off" : `Amount off (${symbol})`}</span><input className="m-input" inputMode="decimal" value={d.value} onChange={(e) => setD({ ...d, value: e.target.value.replace(/[^\d.]/g, "") })} /></label>
       <button type="button" className="m-btn" disabled={!(Number(d.value) > 0)} onClick={() => onApply({ type: d.type, value: Number(d.value) })}>Apply discount</button>
     </Sheet>
   );
@@ -194,7 +199,7 @@ function DiscountSheet({ onApply, onClose }) {
 const THANKED = { email: "email", text: "text" };
 const thankedLine = (sent) => sent?.length ? `Thank-you and review request sent by ${sent.map((s) => THANKED[s] || s).join(" and ")}.` : "";
 
-function Done({ result, client, onNew }) {
+function Done({ result, client, currency, vat, vatPercent, onNew }) {
   const [qr, setQr] = useState("");
   const thanks = thankedLine(result.thanked);
   useEffect(() => {
@@ -205,7 +210,7 @@ function Done({ result, client, onNew }) {
       <div className="m-head"><h1>{result.url ? "Ready to pay" : "Payment saved"}</h1></div>
       {result.url ? (
         <>
-          <p className="m-sub">Ask {client?.name || "the client"} to scan this code with their phone camera to pay {dollars(result.totalCents)} by card, Apple Pay or Google Pay.</p>
+          <p className="m-sub">Ask {client?.name || "the client"} to scan this code with their phone camera to pay {dollars(result.totalCents, currency)} by card, Apple Pay or Google Pay.</p>
           {/* Generated locally from the Stripe link; contains no script. */}
           <div className="m-qr" dangerouslySetInnerHTML={{ __html: qr }} />
           <div className="m-btns">
@@ -217,7 +222,7 @@ function Done({ result, client, onNew }) {
         </>
       ) : (
         <>
-          <div className="m-empty"><span className="m-orb green" style={{ margin: "0 auto" }}><Icon name="check" size={32} stroke={2.4} /></span><b>{dollars(result.totalCents)} recorded</b>Added to your books as income.{thanks && <><br />{thanks}</>}</div>
+          <div className="m-empty"><span className="m-orb green" style={{ margin: "0 auto" }}><Icon name="check" size={32} stroke={2.4} /></span><b>{dollars(result.totalCents, currency)} recorded</b>Added to your books as income.{vat > 0 && <><br />Includes {dollars(vat, currency)} VAT ({vatPercent}%).</>}{thanks && <><br />{thanks}</>}</div>
           <button type="button" className="m-btn" onClick={onNew}>New checkout</button>
         </>
       )}

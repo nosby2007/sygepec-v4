@@ -4,6 +4,7 @@ import Icon from "@/components/Icon";
 import ClientBooking from "@/components/mobile/ClientBooking";
 import { getFirebaseSession } from "@/lib/auth";
 import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
+import { currencyOf } from "@/lib/regions";
 
 export async function generateMetadata({ params }) {
   const profile = await resolveBusiness((await params).slug);
@@ -37,7 +38,7 @@ export default async function Page({ params, searchParams }) {
       ) : (
         <ClientBooking
           slug={profile.slug}
-          business={{ name: profile.name, autoConfirm: profile.autoConfirm }}
+          business={{ name: profile.name, autoConfirm: profile.autoConfirm, currency: currencyOf(profile) }}
           services={services.map(({ id, name, priceCents, durationMinutes }) => ({ id, name, priceCents, durationMinutes }))}
           staff={staff.map(({ id, name, serviceIds }) => ({ id, name, serviceIds }))}
           preselect={preselect}

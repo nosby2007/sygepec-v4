@@ -2,6 +2,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import { bookingSettingsOf, guestCanChange, openGuestBooking } from "@/lib/business-booking";
 import { money } from "@/lib/business-display";
+import { currencyOf } from "@/lib/regions";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
 import GuestBookingActions from "./GuestBookingActions";
 
@@ -42,7 +43,7 @@ export default async function GuestBookingPage({ params }) {
           <div className="date-tile"><span>{formatInZone(b.scheduled_at, zone, { month: "short" })}</span><b>{formatInZone(b.scheduled_at, zone, { day: "numeric" })}</b></div>
           <div>
             <b>{formatInZone(b.scheduled_at, zone, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })} {zoneLabel(zone, new Date(b.start_ms))}</b>
-            <div className="small muted">{b.service} · {b.duration_minutes} min · {money(b.price_cents)}{b.staff_name ? ` · with ${b.staff_name}` : ""}</div>
+            <div className="small muted">{b.service} · {b.duration_minutes} min · {money(b.price_cents, currencyOf(profile))}{b.staff_name ? ` · with ${b.staff_name}` : ""}</div>
           </div>
         </div>
         <div className="breakdown" style={{ marginTop: 0 }}>

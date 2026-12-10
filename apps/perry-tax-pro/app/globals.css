@@ -1230,6 +1230,7 @@ tr.muted td { color: var(--faint); }
 .breg-cards label .icon { color: var(--teal-2); }
 .breg-row-3 { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 16px; }
 .breg-row-city { display: grid; grid-template-columns: minmax(0, 1fr) 110px 140px; gap: 16px; }
+.breg-row-city.wide-region { grid-template-columns: minmax(0, 1fr) 170px 120px; }
 .breg-slug { display: flex; align-items: stretch; border: 1px solid var(--border-strong); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .breg-slug span { display: flex; align-items: center; padding: 0 4px 0 14px; background: var(--surface-2); color: var(--faint); font-size: 0.85rem; white-space: nowrap; }
 .breg-slug .input { border: 0; border-radius: 0; min-width: 0; flex: 1; }
