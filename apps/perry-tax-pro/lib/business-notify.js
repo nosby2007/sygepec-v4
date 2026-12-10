@@ -43,7 +43,7 @@ async function both(profile, { email, phone, message, audience = "customer" }) {
 // The SMS text without its trailing link: the notification opens the app instead.
 const pushText = (sms) => String(sms || "").replace(/\s*https?:\/\/\S+\s*$/, "");
 
-async function pushToClient(bookingId, note) {
+export async function pushToClient(bookingId, note) {
   const token = await serviceToken().catch(() => null);
   const row = token ? await getDocument(`clientBookings/${bookingId}`, token).catch(() => null) : null;
   if (row?.ownerUid) await notify(row.ownerUid, "client", { kind: "appointment", ...note });

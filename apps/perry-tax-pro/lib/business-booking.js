@@ -82,7 +82,9 @@ export function parseProfile(input) {
   if (src.email && !email) errors.push("Enter a valid public email.");
   const website = cleanWebsite(src.website);
   if (website === null) errors.push("The website must be an https:// address.");
-  const booking = parseBookingSettings(Object.fromEntries(BOOKING_KEYS.filter((k) => src.booking?.[k] !== undefined).map((k) => [k, src.booking[k]])));
+  const googleReviewUrl = cleanWebsite(src.booking?.googleReviewUrl);
+  if (googleReviewUrl === null) errors.push("The Google review link must be an https:// address.");
+  const booking =parseBookingSettings(Object.fromEntries(BOOKING_KEYS.filter((k) => src.booking?.[k] !== undefined).map((k) => [k, src.booking[k]])));
   errors.push(...booking.errors);
   return {
     errors,
@@ -103,7 +105,11 @@ export function parseProfile(input) {
       status: src.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
       publicBooking: src.publicBooking === true,
       autoConfirm: src.autoConfirm === true,
-      booking: Object.fromEntries(BOOKING_KEYS.map((k) => [k, k === "weekly" ? stringKeyedWeekly(booking.settings.weekly) : booking.settings[k]])),
+      // googleReviewUrl rides in the booking map: the rules accept no new top-level field.
+      booking: {
+        ...Object.fromEntries(BOOKING_KEYS.map((k) => [k, k === "weekly" ? stringKeyedWeekly(booking.settings.weekly) : booking.settings[k]])),
+        googleReviewUrl: googleReviewUrl || "",
+      },
     },
   };
 }

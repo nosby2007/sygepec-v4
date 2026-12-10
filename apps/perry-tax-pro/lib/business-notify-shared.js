@@ -255,6 +255,37 @@ export function feedbackMessage(booking, profile, url) {
   return { subject: `How was your ${booking.serviceName}?`, text, html };
 }
 
+// The owner's Google review link (Google Business Profile › "Ask for reviews"), kept in
+// profile.booking because bizProfiles' rules accept no new top-level field. https only.
+export function googleReviewUrl(profile) {
+  const url = String(profile?.booking?.googleReviewUrl || "");
+  return /^https:\/\/\S+$/.test(url) ? url : "";
+}
+
+// Sent right after checkout: thanks, then a review in InnovaBook (the private feedback
+// link) and, when the owner set one, on Google.
+export function thankYouMessage(booking, profile, { feedbackUrl, site = SITE_DEFAULT } = {}) {
+  const business = profile?.name || "us";
+  const google = googleReviewUrl(profile);
+  const service = booking.serviceName || "visit";
+  const line = `Thank you for choosing ${business} for your ${service}! We hope you love it. Would you share how it went? It takes 30 seconds and helps a small business a lot.`;
+  const text = [
+    `Hi ${firstName(booking.customerName)},`, "", line, "",
+    `Rate your visit: ${feedbackUrl}`,
+    ...(google ? [`Review us on Google: ${google}`] : []),
+    "", signature(profile),
+  ].join("\n");
+  const sms = `${business}: Thank you for your visit! Tell us how it went: ${feedbackUrl}`;
+  const html = emailHtml({
+    business: profile?.name || "", logoUrl: profile?.logoPath ? abs(site, mediaUrl(profile.logoPath)) : "",
+    heading: "Thank you for your visit", greeting: `Hi ${firstName(booking.customerName)},`, line,
+    button: { label: "Rate your visit ★★★★★", url: feedbackUrl },
+    secondary: google ? { label: "Review us on Google", url: google } : null,
+    profile, pageUrl: profile?.slug ? abs(site, `/business/${profile.slug}`) : "",
+  });
+  return { subject: `Thank you for visiting ${business}`, text, sms, html };
+}
+
 export function rebookMessage(customer, profile, { lastService, site = SITE_DEFAULT } = {}) {
   const book = profile?.slug ? abs(site, `/business/${profile.slug}/book`) : "";
   const text = [

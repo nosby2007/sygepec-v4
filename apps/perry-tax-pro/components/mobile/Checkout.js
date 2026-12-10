@@ -191,8 +191,12 @@ function DiscountSheet({ onApply, onClose }) {
   );
 }
 
+const THANKED = { email: "email", text: "text" };
+const thankedLine = (sent) => sent?.length ? `Thank-you and review request sent by ${sent.map((s) => THANKED[s] || s).join(" and ")}.` : "";
+
 function Done({ result, client, onNew }) {
   const [qr, setQr] = useState("");
+  const thanks = thankedLine(result.thanked);
   useEffect(() => {
     if (result.url) QRCode.toString(result.url, { type: "svg", margin: 1, width: 220 }).then(setQr).catch(() => setQr(""));
   }, [result.url]);
@@ -209,10 +213,11 @@ function Done({ result, client, onNew }) {
             <button type="button" className="m-btn ghost" onClick={onNew}>New checkout</button>
           </div>
           <p className="m-sub m-gap">The payment link stays open for 24 hours. When the client pays, it is added to your books and payouts automatically.</p>
+          {thanks && <p className="m-sub">{thanks}</p>}
         </>
       ) : (
         <>
-          <div className="m-empty"><span className="m-orb green" style={{ margin: "0 auto" }}><Icon name="check" size={32} stroke={2.4} /></span><b>{dollars(result.totalCents)} recorded</b>Added to your books as income.</div>
+          <div className="m-empty"><span className="m-orb green" style={{ margin: "0 auto" }}><Icon name="check" size={32} stroke={2.4} /></span><b>{dollars(result.totalCents)} recorded</b>Added to your books as income.{thanks && <><br />{thanks}</>}</div>
           <button type="button" className="m-btn" onClick={onNew}>New checkout</button>
         </>
       )}

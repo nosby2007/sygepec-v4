@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DAY, HOUR, calendarUrl, customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, fullAddress, ownerAlert, rebookMessage,
+  DAY, HOUR, calendarUrl, customerMessage, dueFeedback, dueRebook, dueSoon, feedbackMessage, fullAddress, googleReviewUrl, ownerAlert, rebookMessage, thankYouMessage,
 } from "./business-notify-shared.js";
 
 const now = Date.parse("2026-12-03T15:00:00Z");
@@ -156,4 +156,28 @@ test("owner alerts, feedback and rebook messages have an HTML version", () => {
   assert.match(alert.html, /Sent with InnovaBook\./);
   assert.match(feedbackMessage(booking, profile, "https://innovacaresoftware.com/feedback/tok").html, /<a href="https:\/\/innovacaresoftware\.com\/feedback\/tok"[^>]*>Rate your visit/);
   assert.match(rebookMessage({ name: "Awa" }, profile, { lastService: "Braids" }).html, />Book my next appointment<\/a>/);
+});
+
+test("thank-you after checkout links the InnovaBook review and, when set, Google", () => {
+  const feedbackUrl = "https://innovacaresoftware.com/feedback/abcdefghijklmnopqrstuvwxyz012345";
+  const plain = thankYouMessage(booking, profile, { feedbackUrl });
+  assert.equal(plain.subject, "Thank you for visiting Glamour African Hair Braiding");
+  assert.match(plain.text, /Rate your visit: https:\/\/innovacaresoftware\.com\/feedback\//);
+  assert.doesNotMatch(plain.text, /Google/);
+  assert.doesNotMatch(plain.html, /Review us on Google/);
+  assert.doesNotMatch(plain.text, /220|Waist/);
+  assert.ok(plain.sms.length < 160);
+
+  const google = "https://g.page/r/CabcDEF123/review";
+  const withGoogle = thankYouMessage(booking, { ...profile, booking: { googleReviewUrl: google } }, { feedbackUrl });
+  assert.match(withGoogle.text, /Review us on Google: https:\/\/g\.page\/r\/CabcDEF123\/review/);
+  assert.match(withGoogle.html, /Review us on Google/);
+  assert.match(withGoogle.html, /Rate your visit/);
+});
+
+test("only an https Google review link is used", () => {
+  assert.equal(googleReviewUrl({ booking: { googleReviewUrl: "https://g.page/r/x/review" } }), "https://g.page/r/x/review");
+  assert.equal(googleReviewUrl({ booking: { googleReviewUrl: "javascript:alert(1)" } }), "");
+  assert.equal(googleReviewUrl({ booking: { googleReviewUrl: "http://g.page/r/x" } }), "");
+  assert.equal(googleReviewUrl({}), "");
 });
