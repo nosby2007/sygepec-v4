@@ -15,7 +15,7 @@ import { isCategory } from "@/lib/directory-shared";
 import { setSmsConsent } from "@/lib/sms-consent";
 import { seal, unseal } from "@/lib/sealed";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
-import { countryCode, countryOf, EMIRATES, normalizePhone, trnValid } from "@/lib/regions";
+import { COUNTRIES, countryCode, countryOf, normalizePhone, regionsOf, taxIdValid } from "@/lib/regions";
 import { notifyCustomer, notifyOwner } from "@/lib/business-notify";
 import { depositPlan, depositSkipped, depositsOfBusiness, refundDeposit, releaseUnpaid, startDeposit } from "@/lib/deposits";
 
@@ -87,13 +87,16 @@ export function parseProfile(input) {
   if (googleReviewUrl === null) errors.push("The Google review link must be an https:// address.");
   const booking =parseBookingSettings(Object.fromEntries(BOOKING_KEYS.filter((k) => src.booking?.[k] !== undefined).map((k) => [k, src.booking[k]])));
   errors.push(...booking.errors);
-  // Country, and UAE VAT registration (lib/regions.js). A US business never has VAT here.
+  // Country, and VAT registration where prices include VAT (lib/regions.js). No VAT in
+  // the US or Canada, where sales tax is added on top of prices.
   const country = countryCode(src.booking?.country);
-  const vatRegistered = country === "AE" && src.booking?.vatRegistered === true;
-  const vatTrn = vatRegistered ? String(src.booking?.vatTrn || "").replace(/\s/g, "") : "";
-  if (vatRegistered && !trnValid(vatTrn)) errors.push("The Tax Registration Number (TRN) has 15 digits.");
-  const state = cleanText(src.state, 2).toUpperCase();
-  if (country === "AE" && state && !EMIRATES.some(([k]) => k === state)) errors.push("Choose the emirate.");
+  const info = COUNTRIES[country];
+  const vatRegistered = info.vatPercent > 0 && src.booking?.vatRegistered === true;
+  const vatTrn = vatRegistered ? String(src.booking?.vatTrn || "").replace(/\s/g, "").slice(0, 20) : "";
+  if (vatRegistered && !taxIdValid(vatTrn, country)) errors.push(country === "AE" ? "The Tax Registration Number (TRN) has 15 digits." : `Enter your ${info.vatIdLabel}.`);
+  const regions = regionsOf(country);
+  const state = regions ? cleanText(src.state, 2).toUpperCase() : "";
+  if (regions && state && !regions.some(([k]) => k === state)) errors.push(`Choose the ${info.regionLabel.toLowerCase()}.`);
   return {
     errors,
     profile: {

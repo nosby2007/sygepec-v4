@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
-import { useCurrency, useMoney } from "@/components/CurrencyProvider";
+import { useCountry, useMoney } from "@/components/CurrencyProvider";
+import { COUNTRIES } from "@/lib/regions";
 
 async function post(body) {
   const res = await fetch("/api/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -24,9 +25,19 @@ export function PayoutCard({ payout }) {
     }
   };
   const ready = payout?.chargesEnabled;
-  // A UAE business: dirhams, a UAE trade license, no SSN and no Cash App Pay.
-  const uae = useCurrency() === "AED";
-  const methods = uae ? "card, Apple Pay or Google Pay" : "card, Apple Pay, Google Pay or Cash App Pay";
+  // Outside the US: the business's own country on Stripe's form, no SSN, no Cash App Pay.
+  const code = useCountry();
+  const country = COUNTRIES[code] || COUNTRIES.US;
+  const us = code === "US";
+  const methods = us ? "card, Apple Pay, Google Pay or Cash App Pay" : "card, Apple Pay or Google Pay";
+  if (!country.stripe && !payout?.stripeAccountId) {
+    return (
+      <div className="card stack-sm" id="payout-card">
+        <div className="card-title"><div className="kicker"><Icon name="bank" size={14} /> Get paid online</div><span className="badge s-REQUESTED">Not available yet</span></div>
+        <p className="small" style={{ margin: 0 }}>Online card payments through our partner Stripe are not available in {country.label} yet. Bookings, reminders, your books and checkout with cash or other payments (transfer, mobile money) work as usual: record them under Get paid.</p>
+      </div>
+    );
+  }
   return (
     <div className="card stack-sm" id="payout-card">
       <div className="card-title">
@@ -35,17 +46,17 @@ export function PayoutCard({ payout }) {
       </div>
       <p className="small" style={{ margin: 0 }}>
         {ready
-          ? `Clients can pay deposits and invoices by ${methods}. The money lands in your bank account, usually within ${uae ? "a few" : "2"} business days.`
+          ? `Clients can pay deposits and invoices by ${methods}. The money lands in your bank account, usually within ${us ? "2" : "a few"} business days.`
           : `Add your bank once and clients can pay you by ${methods}. It takes about 5 minutes on our payment partner Stripe's secure page:`}
       </p>
-      {!ready && uae && (
+      {!ready && !us && (
         <ol className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
-          <li><b>You</b>: name, date of birth, Emirates ID or passport (to confirm it is you).</li>
-          <li><b>Your business</b>: your UAE trade license (mainland or free zone). Stripe does not accept UAE businesses without a license yet.</li>
-          <li><b>Where to send your money</b>: your UAE bank account (IBAN), paid out in dirhams.</li>
+          <li><b>You</b>: name, date of birth and an ID document (to confirm it is you).</li>
+          <li><b>Your business</b>: its registration in {country.label}{code === "AE" ? " (a UAE trade license, mainland or free zone; Stripe does not accept UAE businesses without one yet)" : ""}. Your InnovaBook page works as the website.</li>
+          <li><b>Where to send your money</b>: your bank account in {country.label}, paid out in {country.currency}.</li>
         </ol>
       )}
-      {!ready && !uae && (
+      {!ready && us && (
         <ol className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
           <li><b>You</b>: name, date of birth, home address and the last 4 digits of your SSN (to confirm it is you).</li>
           <li><b>Your business</b>: no LLC? Choose <i>Individual / sole proprietor</i>. Your InnovaBook page works as the website.</li>

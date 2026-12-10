@@ -137,7 +137,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
             </div>
           )}
           <button id="biz-book-submit" className="btn btn-primary btn-lg btn-block mt" disabled={state.busy || !slot}>{state.busy ? "Booking…" : paying ? `Book and pay ${money(deposit, business.currency)} deposit` : business.autoConfirm ? "Book now" : "Request booking"}</button>
-          {paying && <p className="small muted" style={{ marginTop: 8 }}>{optional ? `You pay ${money(deposit, business.currency)} next` : `${business.name} asks a ${money(deposit, business.currency)} deposit to hold your time. You pay it next`}, on a secure page {business.currency === "AED" ? "(card, Apple Pay or Google Pay)" : "(card, Apple Pay, Google Pay or Cash App Pay)"}. It counts toward the price.</p>}
+          {paying && <p className="small muted" style={{ marginTop: 8 }}>{optional ? `You pay ${money(deposit, business.currency)} next` : `${business.name} asks a ${money(deposit, business.currency)} deposit to hold your time. You pay it next`}, on a secure page {business.currency === "USD" ? "(card, Apple Pay, Google Pay or Cash App Pay)" : "(card, Apple Pay or Google Pay)"}. It counts toward the price.</p>}
           <div className="secure-note" style={{ justifyContent: "center" }}><Icon name="shield" size={14} /> Payment, if any, is handled by the business</div>
         </div>
       </aside>

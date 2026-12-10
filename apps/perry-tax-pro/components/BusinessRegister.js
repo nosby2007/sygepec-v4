@@ -154,6 +154,7 @@ export default function BusinessRegister() {
   };
 
   const initials = (f.displayName || "Your business").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  const countryInfo = COUNTRIES[f.country] || COUNTRIES.US;
   const place = [f.city, regionName(f.state, f.country) || f.state].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
 
   return (
@@ -187,7 +188,7 @@ export default function BusinessRegister() {
             </div>
           </div>
           <div className="breg-preview-meta">
-            <span><Icon name="home" size={13} /> {place || (f.country === "AE" ? "City, Emirate" : "City, State")}</span>
+            <span><Icon name="home" size={13} /> {place || (countryInfo.regionLabel ? `City, ${countryInfo.regionLabel}` : `City, ${countryInfo.label}`)}</span>
             <span><Icon name="link" size={13} /> /business/{f.slug || "your-link"}</span>
           </div>
           <span className="breg-draft">Draft · not public yet</span>
@@ -205,7 +206,7 @@ export default function BusinessRegister() {
 
         {current === "owner" && (
           <div className="stack">
-            <Field id="r-country" label="Country of your business" hint={f.country === "AE" ? "Prices in dirhams (AED), UAE phone numbers and the Gulf time zone." : "Prices in US dollars."}>
+            <Field id="r-country" label="Country of your business" hint={f.country === "US" ? "Prices in US dollars." : `Prices in ${countryInfo.currency}, local phone numbers and time zone.${countryInfo.stripe ? "" : " Online card payments are not available there yet: bookings, books and cash work."}`}>
               <select id="r-country" className="input select" autoComplete="country" value={f.country} onChange={set("country")}>
                 {COUNTRY_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
@@ -293,15 +294,17 @@ export default function BusinessRegister() {
                 <Field id="r-suite" label="Suite / unit" optional><input id="r-suite" className="input" autoComplete="address-line2" value={f.suite} onChange={set("suite")} /></Field>
               </div>
             )}
-            <div className={`breg-row-city${f.country === "AE" ? " wide-region" : ""}`}>
+            <div className={`breg-row-city${!regionsFor(f.country) ? " no-region" : f.country !== "US" ? " wide-region" : ""}`}>
               <Field id="r-city" label="City" error={errors.city}><input id="r-city" className="input" autoComplete="address-level2" value={f.city} onChange={set("city")} aria-invalid={!!errors.city} /></Field>
-              <Field id="r-state" label={COUNTRIES[f.country].regionLabel} error={errors.state}>
-                <select id="r-state" className="input select" autoComplete="address-level1" value={f.state} onChange={set("state")} aria-invalid={!!errors.state}>
-                  <option value="">—</option>
-                  {regionsFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              </Field>
-              <Field id="r-zip" label={f.country === "AE" ? "P.O. Box" : "ZIP"} optional={f.country === "AE"} error={errors.zip}><input id="r-zip" className="input" inputMode="numeric" autoComplete="postal-code" maxLength={10} value={f.zip} onChange={set("zip")} aria-invalid={!!errors.zip} /></Field>
+              {regionsFor(f.country) && (
+                <Field id="r-state" label={countryInfo.regionLabel} error={errors.state}>
+                  <select id="r-state" className="input select" autoComplete="address-level1" value={f.state} onChange={set("state")} aria-invalid={!!errors.state}>
+                    <option value="">—</option>
+                    {regionsFor(f.country).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                </Field>
+              )}
+              <Field id="r-zip" label={countryInfo.postalLabel} optional={!countryInfo.postalRequired} error={errors.zip}><input id="r-zip" className="input" inputMode={f.country === "US" ? "numeric" : "text"} autoComplete="postal-code" maxLength={10} value={f.zip} onChange={set("zip")} aria-invalid={!!errors.zip} /></Field>
             </div>
             <div className="grid-2">
               <Field id="r-zone" label="Time zone" error={errors.timeZone} hint="Used for bookings and reminders.">

@@ -7,9 +7,11 @@
 //   bizRegistrations/{uid}   server-only legal and company details (legal name, entity type,
 //                            last 4 digits of the EIN, year started, team size, …)
 // A full EIN is never stored: only its last 4 digits, like SSNs elsewhere in the app.
-// country: "US" (default) or "AE" (lib/regions.js); a UAE business picks an emirate,
-// the P.O. Box is optional, the zone is Asia/Dubai and there is no EIN.
-import { countryCode, EMIRATES, normalizePhone, phoneHint, phoneValid, UAE_TIME_ZONES } from "@/lib/regions";
+// country: any code of lib/regions.js (US by default). Each country has its own regions
+// (states, provinces, emirates, or none), postal rule and time zones; the EIN is US-only.
+import {
+  countryCode, defaultZone, normalizePhone, phoneHint, phoneValid, postalProblem, regionsOf, timeZonesOf, US_STATES, US_TIME_ZONES,
+} from "@/lib/regions";
 
 export const ENTITY_TYPES = [
   ["SOLE_PROPRIETOR", "Sole proprietor"],
@@ -51,28 +53,12 @@ export const SERVICE_MODES = [
   ["ONLINE", "Online only"],
 ];
 
-export const TIME_ZONES = [
-  ["America/New_York", "Eastern"],
-  ["America/Chicago", "Central"],
-  ["America/Denver", "Mountain"],
-  ["America/Phoenix", "Arizona"],
-  ["America/Los_Angeles", "Pacific"],
-  ["America/Anchorage", "Alaska"],
-  ["Pacific/Honolulu", "Hawaii"],
-  ["America/Puerto_Rico", "Atlantic (Puerto Rico)"],
-];
+// US lists now live in lib/regions.js with the other countries; re-exported for old imports.
+export const TIME_ZONES = US_TIME_ZONES;
+export { US_STATES };
+export const zoneForState = (state) => defaultZone("US", state);
+const REGION_WORD = { US: "state", CA: "province", AE: "emirate" };
 
-export const US_STATES = ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "PR", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"];
-
-// The state's usual time zone, to preselect one (the owner can change it).
-const STATE_ZONE = {
-  CT: "America/New_York", DE: "America/New_York", DC: "America/New_York", FL: "America/New_York", GA: "America/New_York", IN: "America/New_York", KY: "America/New_York", ME: "America/New_York", MD: "America/New_York", MA: "America/New_York", MI: "America/New_York", NH: "America/New_York", NJ: "America/New_York", NY: "America/New_York", NC: "America/New_York", OH: "America/New_York", PA: "America/New_York", RI: "America/New_York", SC: "America/New_York", VT: "America/New_York", VA: "America/New_York", WV: "America/New_York",
-  AL: "America/Chicago", AR: "America/Chicago", IL: "America/Chicago", IA: "America/Chicago", KS: "America/Chicago", LA: "America/Chicago", MN: "America/Chicago", MS: "America/Chicago", MO: "America/Chicago", NE: "America/Chicago", ND: "America/Chicago", OK: "America/Chicago", SD: "America/Chicago", TN: "America/Chicago", TX: "America/Chicago", WI: "America/Chicago",
-  CO: "America/Denver", ID: "America/Denver", MT: "America/Denver", NM: "America/Denver", UT: "America/Denver", WY: "America/Denver",
-  AZ: "America/Phoenix", CA: "America/Los_Angeles", NV: "America/Los_Angeles", OR: "America/Los_Angeles", WA: "America/Los_Angeles",
-  AK: "America/Anchorage", HI: "Pacific/Honolulu", PR: "America/Puerto_Rico",
-};
-export const zoneForState = (state) => STATE_ZONE[String(state || "").toUpperCase()] || "America/New_York";
 
 export const TERMS_VERSION = "2026-11";
 
@@ -100,10 +86,11 @@ export function einLast4(value) {
 
 export const phoneDigits = (v) => String(v || "").replace(/\D/g, "");
 
-// Lists that depend on the country (lib/regions.js): states or emirates, time zones.
-export const regionsFor = (country) => (countryCode(country) === "AE" ? EMIRATES : US_STATES.map((s) => [s, s]));
-export const timeZonesFor = (country) => (countryCode(country) === "AE" ? UAE_TIME_ZONES : TIME_ZONES);
-export const defaultZoneFor = (country, state) => (countryCode(country) === "AE" ? "Asia/Dubai" : zoneForState(state));
+// Lists that depend on the country (lib/regions.js): regions (null when the address
+// names none), time zones, the zone to preselect.
+export const regionsFor = (country) => regionsOf(country);
+export const timeZonesFor = (country) => timeZonesOf(country);
+export const defaultZoneFor = (country, state) => defaultZone(country, state);
 
 // The checks of each step of the form, so the form can stop at the right step.
 // Returns { field: message }.
@@ -131,14 +118,11 @@ export function stepErrors(step, f, { currentYear = new Date().getUTCFullYear() 
     const needsAddress = f.serviceMode !== "ONLINE";
     if (needsAddress && text(f.street, 120).length < 3) e.street = "Enter the street address.";
     if (text(f.city, 80).length < 2) e.city = "Enter the city.";
-    if (countryCode(f.country) === "AE") {
-      if (!keys(EMIRATES).includes(String(f.state || "").toUpperCase())) e.state = "Choose the emirate.";
-      if (!keys(UAE_TIME_ZONES).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
-    } else {
-      if (!US_STATES.includes(String(f.state || "").toUpperCase())) e.state = "Choose the state.";
-      if (!/^\d{5}(-\d{4})?$/.test(text(f.zip, 10))) e.zip = "Enter a 5-digit ZIP code.";
-      if (!keys(TIME_ZONES).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
-    }
+    const regions = regionsOf(f.country);
+    if (regions && !keys(regions).includes(String(f.state || "").toUpperCase())) e.state = `Choose the ${REGION_WORD[countryCode(f.country)] || "region"}.`;
+    const postal = postalProblem(text(f.zip, 12), f.country);
+    if (postal) e.zip = postal;
+    if (!keys(timeZonesOf(f.country)).includes(f.timeZone)) e.timeZone = "Choose the time zone.";
     if (f.serviceMode === "MOBILE" || f.serviceMode === "BOTH") {
       const radius = Number(f.serviceRadius);
       if (f.serviceRadius !== "" && (!Number.isInteger(radius) || radius < 1 || radius > 500)) e.serviceRadius = "Enter a distance between 1 and 500 miles.";
@@ -160,8 +144,8 @@ export const STEPS = ["owner", "business", "location", "page"];
 export function parseBusinessRegistration(input, opts = {}) {
   const f = input && typeof input === "object" ? input : {};
   const errors = Object.assign({}, ...STEPS.map((s) => stepErrors(s, f, opts)));
-  const state = String(f.state || "").toUpperCase();
   const country = countryCode(f.country);
+  const state = regionsOf(country) ? String(f.state || "").toUpperCase() : "";
   const mobile = f.serviceMode === "MOBILE" || f.serviceMode === "BOTH";
   const street = f.serviceMode === "ONLINE" ? "" : text(f.street, 120);
   const suite = f.serviceMode === "ONLINE" ? "" : text(f.suite, 30);

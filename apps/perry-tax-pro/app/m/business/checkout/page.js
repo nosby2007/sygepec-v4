@@ -1,6 +1,6 @@
 import { getFirebaseSession } from "@/lib/auth";
 import { getOwnProfile, listOwnerBookings } from "@/lib/business-booking";
-import { currencyOf, vatOf } from "@/lib/regions";
+import { currencyOf, stripeAvailable, vatOf } from "@/lib/regions";
 import { getPayout } from "@/lib/connect";
 import { queryCollection, TAX_TENANT } from "@/lib/firebase";
 import { safeId } from "@/lib/security";
@@ -33,6 +33,7 @@ export default async function Page({ searchParams }) {
       services={services.filter((s) => s.active !== false).map(({ id, name, priceCents, durationMinutes }) => ({ id, name, priceCents, durationMinutes }))}
       clients={clients}
       cardReady={Boolean(payout?.chargesEnabled)}
+      cardAvailable={stripeAvailable(profile)}
       fromBooking={fromBooking}
       currency={currencyOf(profile)}
       vatPercent={vatOf(profile).percent}

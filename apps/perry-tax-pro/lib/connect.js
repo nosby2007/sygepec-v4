@@ -4,7 +4,7 @@ import { getDocument, queryCollection, setDocument, TAX_TENANT } from "@/lib/fir
 import { serviceToken } from "@/lib/service-identity";
 import { call, StripeError, stripeConfigured } from "@/lib/stripe";
 import { cleanText, safeId } from "@/lib/security";
-import { countryOf, currencyOf, vatOf } from "@/lib/regions";
+import { countryInfo, countryOf, currencyOf, fromStripeAmount, stripeAmount, stripeAvailable, vatOf } from "@/lib/regions";
 import { DEFAULT_SET_ASIDE_PERCENT, clampPercent, periodOf, reserveFor, setAsideCents } from "@/lib/tax-reserve";
 
 // Business payouts through Stripe Connect (Express accounts). Each business connects its
@@ -82,8 +82,10 @@ export async function startConnect(session, app = null) {
   }
   if (!accountId) {
     const profile = await getDocument(`bizProfiles/${session.uid}`, session.idToken).catch(() => null);
-    // A UAE salon gets a UAE account (it needs a trade license on Stripe's form); its
-    // customers then pay in dirhams, as direct charges on that account.
+    // The account is opened in the business's country (lib/regions.js), so its customers
+    // pay in its currency, as direct charges on that account. Countries Stripe does not
+    // serve keep bookings, books and cash, without online card payments.
+    if (!stripeAvailable(profile)) throw new ConnectError(`Online card payments are not available in ${countryInfo(profile).label} yet. Bookings, your books and cash payments work as usual.`, 409);
     const account = await call("POST", "/accounts", {
       type: "express",
       country: countryOf(profile),
@@ -196,10 +198,10 @@ export async function invoicePayLink(session, rawInvoiceId, rawServiceId) {
   const acct = payout.stripeAccountId;
   const currency = currencyOf(profile);
   const vat = vatOf(profile);
-  const vatNote = vat.registered ? ` (incl. ${vat.percent}% VAT${vat.trn ? `, TRN ${vat.trn}` : ""})` : "";
+  const vatNote = vat.registered ? ` (incl. ${vat.percent}% VAT${vat.trn ? `, ${vat.idLabel} ${vat.trn}` : ""})` : "";
   const checkout = await call("POST", "/checkout/sessions", {
     mode: "payment",
-    line_items: [{ quantity: 1, price_data: { currency: currency.toLowerCase(), unit_amount: invoice.amountCents, product_data: { name: cleanText(invoice.description, 200) } } }],
+    line_items: [{ quantity: 1, price_data: { currency: currency.toLowerCase(), unit_amount: stripeAmount(invoice.amountCents, currency), product_data: { name: cleanText(invoice.description, 200) } } }],
     metadata: { tenantId: TAX_TENANT, kind: "BUSINESS_INVOICE", invoiceId, ownerUid: session.uid, setAsidePercent: String(percent), serviceId: serviceId || "" },
     payment_intent_data: { description: `${profile?.name || "Invoice"}: ${cleanText(invoice.description, 120)}${vatNote}` },
     success_url: `${SITE}/pay/thanks?session_id={CHECKOUT_SESSION_ID}&acct=${acct}`,
@@ -231,7 +233,7 @@ export async function confirmInvoicePayment(sessionId, acct) {
   const result = { business: profile?.name || "the business", amountCents: record.amountCents, currency: record.currency || currencyOf(profile), paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
   if (result.paid) return result;
   const checkout = await call("GET", `/checkout/sessions/${encodeURIComponent(id)}`, null, fetch, acct).catch(() => null);
-  if (!checkout || checkout.payment_status !== "paid" || checkout.amount_total !== record.amountCents) return result;
+  if (!checkout || checkout.payment_status !== "paid" || fromStripeAmount(checkout.amount_total, checkout.currency) !== record.amountCents) return result;
 
   const now = new Date();
   const date = now.toISOString().slice(0, 10);
