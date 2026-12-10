@@ -53,7 +53,9 @@ const nextConfig = {
     },
     // Later entries override earlier ones for the same header.
     { source: "/portal/appointments/:id/call", headers: callHeaders },
-    { source: "/admin/appointments/:id/call", headers: callHeaders }];
+    { source: "/admin/appointments/:id/call", headers: callHeaders },
+    // Explore, and only Explore, may ask for the position (Near me, lib/geo.js).
+    { source: "/m/client", headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }] }];
   },
 };
 
