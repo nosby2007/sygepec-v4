@@ -45,14 +45,19 @@ function apiToken(nowMs = Date.now()) {
 
 // GET from the App Store Server API: production first, then the sandbox (TestFlight and
 // review purchases live there). Returns { environment, body } or throws.
+// A production refusal other than "not found" (Apple can answer 400 or 401 for a sandbox
+// transaction) still tries the sandbox; only when neither knows it does the claim fail.
 async function appleGet(path, fetcher = fetch) {
   const token = apiToken();
+  let failed = false;
   for (const environment of ["Production", "Sandbox"]) {
     const res = await fetcher(`${HOSTS[environment]}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    if (res.status === 404) continue;
-    if (!res.ok) throw new PaymentError("Apple could not be reached. Please try again.", 502);
-    return { environment, body: await res.json() };
+    if (res.ok) return { environment, body: await res.json() };
+    const detail = await res.text().catch(() => "");
+    console.warn(`Apple ${environment} ${res.status} ${detail.slice(0, 200)}`);
+    if (res.status !== 404) failed = true;
   }
+  if (failed) throw new PaymentError("Apple could not be reached. Please try again.", 502);
   throw new PaymentError("Apple does not know this purchase.", 404);
 }
 
