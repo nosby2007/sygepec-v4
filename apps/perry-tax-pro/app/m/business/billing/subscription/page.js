@@ -41,8 +41,8 @@ export default async function Page() {
           <ApplePlans token={appAccountToken(b.session.uid)} current={byApple ? s.plan : null}
             plans={PLAN_ORDER.map((key) => ({ key, name: BUSINESS_PLANS[key].name, productId: APPLE_PRODUCTS[key], highlights: PLAN_HIGHLIGHTS[key] }))} />
         )}
-        {!byApple && <WebPlansLink label={byWeb ? "Change plan or card on our website" : iap ? "Or pay on our website" : "See plans on our website"} className={iap ? "m-btn ghost m-gap" : "m-btn m-gap"} />}
-        {!iap && !byApple && <p className="m-sub">Plans are bought and changed on the InnovaBook website, which opens in Safari.</p>}
+        {!byApple && <WebPlansLink label={byWeb ? "Manage plan on our website" : iap ? "Or pay on our website" : "See plans on our website"} className={iap ? "m-btn ghost m-gap" : "m-btn m-gap"} />}
+        {!iap && !byApple && <p className="m-sub" style={{ marginTop: 14 }}>Plans and cards are managed on the InnovaBook website, which opens in Safari.</p>}
       </main>
     );
   }
