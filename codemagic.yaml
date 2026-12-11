@@ -77,16 +77,23 @@ definitions:
       script: npx cap sync android
     - name: Build the signed .aab
       script: |
-        # Next version code = one above what Google Play already has (never below 6).
+        # Next version code = one above what Google Play already has. Without a Google Play
+        # key (the -aab workflows) the lookup is empty, so the floor must stay above the last
+        # code uploaded by hand: raise MIN_CODE after each manual upload (client 6 = 1.4.6).
+        # A VERSION_CODE variable set when starting the build overrides everything.
+        MIN_CODE=7
         LATEST=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME" 2>/dev/null || true)
         CODE=$(( ${LATEST:-0} + 1 ))
-        if [ "$CODE" -lt 6 ]; then CODE=6; fi
+        if [ "$CODE" -lt "$MIN_CODE" ]; then CODE=$MIN_CODE; fi
+        if [ -n "$VERSION_CODE" ]; then CODE=$VERSION_CODE; fi
         cd android && chmod +x gradlew
         ./gradlew bundleRelease -PversionCode=$CODE -PversionName="1.4.$CODE"
   android_check_artifacts: &android_check_artifacts
     - android/app/build/outputs/apk/debug/*.apk
   android_play_artifacts: &android_play_artifacts
     - android/app/build/outputs/bundle/release/*.aab
+    # R8 deobfuscation file: upload it in Play Console (App bundle explorer) for readable crashes.
+    - android/app/build/outputs/mapping/release/mapping.txt
   play_publishing: &play_publishing
     google_play:
       credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
