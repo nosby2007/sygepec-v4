@@ -227,3 +227,33 @@ workflows:
     scripts: *android_play_scripts
     artifacts: *android_play_artifacts
     publishing: *play_publishing
+
+  # Signed .aab only, no upload and no Google Play key needed: for the very first release,
+  # which Google requires to be uploaded by hand in the Play Console.
+  android-client-aab:
+    name: InnovaBook client, signed .aab (manual upload)
+    instance_type: linux_x2
+    max_build_duration: 45
+    working_directory: apps/innovacare-client
+    environment:
+      <<: *android_env
+      android_signing:
+        - innovabook_upload
+      vars:
+        PACKAGE_NAME: com.innovabook.app
+    scripts: *android_play_scripts
+    artifacts: *android_play_artifacts
+
+  android-business-aab:
+    name: InnovaBook Business, signed .aab (manual upload)
+    instance_type: linux_x2
+    max_build_duration: 45
+    working_directory: apps/innovacare-mobile
+    environment:
+      <<: *android_env
+      android_signing:
+        - innovabook_upload
+      vars:
+        PACKAGE_NAME: com.innovabook.business
+    scripts: *android_play_scripts
+    artifacts: *android_play_artifacts
