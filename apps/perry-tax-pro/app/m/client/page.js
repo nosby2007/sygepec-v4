@@ -15,7 +15,7 @@ import { formatInZone } from "@/lib/timezone";
 import Icon from "@/components/Icon";
 import Bell from "@/components/mobile/Bell";
 import { initials } from "@/components/mobile/format";
-import { BLOCK_COOKIE, parseIdList } from "@/lib/content-safety";
+import { SafetyStyle } from "@/components/mobile/ContentSafety";
 
 export const metadata = { title: "Explore" };
 export const dynamic = "force-dynamic";
@@ -24,10 +24,7 @@ export const dynamic = "force-dynamic";
 // service or city. Open to everyone so new clients can look around before signing up.
 export default async function Page({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const [session, published, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
-  // Businesses this person blocked (report/block, App Store guideline 1.2) never show.
-  const blocked = parseIdList(jar.get(BLOCK_COOKIE)?.value);
-  const all = blocked.length ? published.filter((b) => !blocked.includes(b.businessId)) : published;
+  const [session, all, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
   // Businesses of the person's country first: their saved choice, else their browser's.
   const place = exploreCountry(all, { chosen: jar.get("ib_country")?.value, detected: countryFromLanguages(head.get("accept-language")) });
   // "Near me": the position the browser keeps (about 1 km), nearest first (lib/geo.js).
@@ -48,6 +45,8 @@ export default async function Page({ searchParams }) {
 
   return (
     <main className="m-main">
+      {/* Businesses this person blocked (data-biz) are hidden in the browser. */}
+      <SafetyStyle />
       <div className="m-head">
         <div>
           <p className="m-hello">{session ? `Hi ${session.name.split(" ")[0]}` : "Welcome to InnovaBook"}</p>
@@ -75,7 +74,7 @@ export default async function Page({ searchParams }) {
           <div className="m-section"><h2>Saved</h2></div>
           <div className="m-saved" role="list">
             {saved.map((b) => (
-              <Link key={b.businessId} role="listitem" href={`/m/client/business/${b.slug}`}>
+              <Link key={b.businessId} role="listitem" href={`/m/client/business/${b.slug}`} data-biz={b.businessId}>
                 <div className="m-avatar">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {b.logoPath ? <img src={mediaUrl(b.logoPath)} alt="" /> : initials(b.name)}
@@ -92,7 +91,7 @@ export default async function Page({ searchParams }) {
       {shown.length === 0 ? (
         <div className="m-empty"><Icon name="store" size={32} /><b>{q ? "No matches" : "No businesses listed yet"}</b>{q ? "Try another service, name or city." : "Check back soon."}{place.country !== "ALL" && " Or choose All countries above."}</div>
       ) : shown.map((b) => (
-        <Link key={b.businessId} href={`/m/client/business/${b.slug}`} className="m-shop">
+        <Link key={b.businessId} href={`/m/client/business/${b.slug}`} className="m-shop" data-biz={b.businessId}>
           <div className="m-shop-cover" style={b.coverPath ? { backgroundImage: `url(${mediaUrl(b.coverPath)})` } : undefined}>
             {b.rating && <span className="m-rating"><Icon name="star" size={15} /> {b.rating.toFixed(1)} <small style={{ fontWeight: 500, color: "var(--muted)" }}>({b.reviews})</small></span>}
           </div>

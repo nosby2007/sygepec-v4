@@ -12,9 +12,7 @@ import { averageRating } from "@/lib/client-app";
 import { isFavorite } from "@/lib/client-favorites";
 import { listPortfolio } from "@/lib/portfolio";
 import { currencyOf } from "@/lib/regions";
-import { cookies } from "next/headers";
-import { BLOCK_COOKIE, HIDE_COOKIE, parseIdList } from "@/lib/content-safety";
-import { BusinessSafety, ReviewSafety, UnblockButton } from "@/components/mobile/ContentSafety";
+import { BlockedCover, BusinessSafety, ReviewSafety, SafetyStyle } from "@/components/mobile/ContentSafety";
 
 export async function generateMetadata({ params }) {
   const profile = await resolveBusiness((await params).slug);
@@ -26,32 +24,20 @@ export async function generateMetadata({ params }) {
 export default async function Page({ params }) {
   const profile = await resolveBusiness((await params).slug);
   if (!profile) notFound();
-  const [session, jar] = await Promise.all([getFirebaseSession(), cookies()]);
-  // Blocked on this device: show only a way back (and to unblock).
-  if (parseIdList(jar.get(BLOCK_COOKIE)?.value).includes(profile.businessId)) {
-    return (
-      <main className="m-main">
-        <div className="m-empty"><Icon name="x" size={32} /><b>You blocked {profile.name}</b>It no longer shows in Explore or search on this device.</div>
-        <div className="m-chips" style={{ justifyContent: "center" }}>
-          <Link className="m-btn" href="/m/client">Back to Explore</Link>
-          <UnblockButton businessId={profile.businessId} />
-        </div>
-      </main>
-    );
-  }
-  const hidden = parseIdList(jar.get(HIDE_COOKIE)?.value);
-  const [services, staff, allReviews, photos, saved] = await Promise.all([
+  const session = await getFirebaseSession();
+  const [services, staff, reviews, photos, saved] = await Promise.all([
     publicServices(profile.businessId), publicStaff(profile.businessId), publicFeedback(profile.businessId), listPortfolio(profile.businessId),
     session ? isFavorite(session, profile.businessId) : false,
   ]);
-  const reviews = allReviews.filter((r) => !hidden.includes(r.id));
-  const rating = averageRating(allReviews);
+  const rating = averageRating(reviews);
   const address = addressLine(profile);
   const bookable = profile.publicBooking && services.length > 0;
   const book = (serviceId) => `/m/client/book/${profile.slug}${serviceId ? `?service=${serviceId}` : ""}`;
 
   return (
     <main className="m-main m-flush" style={{ paddingTop: 0 }}>
+      <SafetyStyle />
+      <BlockedCover businessId={profile.businessId} name={profile.name} />
       <div className="m-cover" style={profile.coverPath ? { backgroundImage: `url(${mediaUrl(profile.coverPath)})` } : undefined}>
         <div className="m-cover-tools">
           <Link href="/m/client" aria-label="Back"><Icon name="back" size={20} /></Link>
@@ -111,7 +97,7 @@ export default async function Page({ params }) {
             <div className="m-section"><h2>Reviews</h2><span className="m-pill">{reviews.length}</span></div>
             <div className="m-strip">
               {reviews.map((r) => (
-                <div key={r.id} className="m-review">
+                <div key={r.id} className="m-review" data-review={r.id}>
                   <span className="m-stars" aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>
                   {r.comment && <p>{r.comment}</p>}
                   <div className="m-review-foot">

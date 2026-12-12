@@ -1,27 +1,67 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import BaseSheet from "@/components/mobile/Sheet";
+import { api, tap } from "@/components/mobile/native";
+import { BLOCK_COOKIE, HIDE_COOKIE, REPORT_REASONS, parseIdList, toggleId } from "@/lib/content-safety";
+
+// Report / block for business pages and reviews (App Store guideline 1.2).
+// Blocking stays on this device (cookie, a year); reports go to our team.
+//
+// Blocks are applied in the browser, not on the server: Firebase Hosting forwards only the
+// __session cookie to Cloud Run, so the server never sees ib_blocked / ib_hidden_reviews.
+// Pages mark cards with data-biz / data-review and <SafetyStyle /> hides the blocked ones.
 
 // The buttons sit in the business cover, whose entrance animation (a transform) would trap
 // a position:fixed sheet inside it, and whose ".m-cover-tools > *" button styles would
 // apply to it: render the sheet at the end of .m-app instead (it holds the --m-* variables
 // the sheet and buttons need; <body> does not).
 const Sheet = (props) => createPortal(<BaseSheet {...props} />, document.querySelector(".m-app") || document.body);
-import { api, tap } from "@/components/mobile/native";
-import { BLOCK_COOKIE, HIDE_COOKIE, REPORT_REASONS, toggleId } from "@/lib/content-safety";
 
-// Report / block for business pages and reviews (App Store guideline 1.2).
-// Blocking stays on this device (cookie, a year); reports go to our team.
-
+const CHANGED = "ib-safety-changed";
 function readCookie(name) {
   const hit = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
   return hit ? decodeURIComponent(hit.slice(name.length + 1)) : "";
 }
 function setList(name, id, on) {
   document.cookie = `${name}=${encodeURIComponent(toggleId(readCookie(name), id, on))}; path=/; max-age=31536000; samesite=lax; secure`;
+  window.dispatchEvent(new Event(CHANGED));
+}
+function useLists() {
+  const [lists, setLists] = useState({ blocked: [], hidden: [] });
+  useEffect(() => {
+    const read = () => setLists({ blocked: parseIdList(readCookie(BLOCK_COOKIE)), hidden: parseIdList(readCookie(HIDE_COOKIE)) });
+    read();
+    window.addEventListener(CHANGED, read);
+    return () => window.removeEventListener(CHANGED, read);
+  }, []);
+  return lists;
+}
+
+// Hides blocked businesses ([data-biz]) and hidden reviews ([data-review]) on this page.
+export function SafetyStyle() {
+  const { blocked, hidden } = useLists();
+  const rules = [...blocked.map((id) => `[data-biz="${id}"]`), ...hidden.map((id) => `[data-review="${id}"]`)];
+  return rules.length ? <style>{`${rules.join(",")}{display:none!important}`}</style> : null;
+}
+
+// Covers a blocked business's page with a way back and Unblock.
+export function BlockedCover({ businessId, name }) {
+  const { blocked } = useLists();
+  if (!blocked.includes(businessId)) return null;
+  // Same reason as Sheet: the page's animated wrappers would trap position:fixed.
+  return createPortal(
+    <div className="m-blocked">
+      <div className="m-empty"><Icon name="x" size={32} /><b>You blocked {name}</b>It no longer shows in Explore or search on this device.</div>
+      <div className="m-chips" style={{ justifyContent: "center" }}>
+        <a className="m-btn" href="/m/client">Back to Explore</a>
+        <button type="button" className="m-btn ghost" onClick={() => setList(BLOCK_COOKIE, businessId, false)}>Unblock</button>
+      </div>
+    </div>,
+    document.querySelector(".m-app") || document.body,
+  );
 }
 
 function ReportForm({ businessId, slug, reviewId, signedIn, onDone }) {
@@ -93,7 +133,6 @@ export function BusinessSafety({ businessId, slug, name, signedIn }) {
     setList(BLOCK_COOKIE, businessId, true);
     tap();
     router.push("/m/client");
-    router.refresh();
   };
   return (
     <>
@@ -117,13 +156,11 @@ export function BusinessSafety({ businessId, slug, name, signedIn }) {
 // Small "Report" link under each review: report it or hide it.
 export function ReviewSafety({ businessId, slug, reviewId, signedIn }) {
   const [step, setStep] = useState(null);
-  const router = useRouter();
   const close = () => setStep(null);
   const hide = () => {
     setList(HIDE_COOKIE, reviewId, true);
     tap();
     close();
-    router.refresh();
   };
   return (
     <>
@@ -137,17 +174,10 @@ export function ReviewSafety({ businessId, slug, reviewId, signedIn }) {
             </div>
           )}
           {step === "report" && <ReportForm businessId={businessId} slug={slug} reviewId={reviewId} signedIn={signedIn} onDone={() => { setList(HIDE_COOKIE, reviewId, true); setStep("sent"); }} />}
-          {step === "sent" && <Thanks text="This review is hidden for you, and our team will look at it within 24 hours." onClose={() => { close(); router.refresh(); }} />}
+          {step === "sent" && <Thanks text="This review is hidden for you, and our team will look at it within 24 hours." onClose={close} />}
         </Sheet>
       )}
     </>
   );
 }
 
-// Shown instead of a blocked business page.
-export function UnblockButton({ businessId }) {
-  const router = useRouter();
-  return (
-    <button type="button" className="m-btn ghost" onClick={() => { setList(BLOCK_COOKIE, businessId, false); router.refresh(); }}>Unblock</button>
-  );
-}
