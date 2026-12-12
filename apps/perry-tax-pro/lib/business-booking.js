@@ -291,6 +291,14 @@ export async function publishedBusinesses() {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// The published businesses whose page opens: the same plan check as resolveBusiness, so a list
+// never links to a page that answers 404. They come back as soon as they have a plan.
+export async function openBusinesses() {
+  const all = await publishedBusinesses();
+  const open = await Promise.all(all.map(async (b) => allows(await getEntitlement(b.businessId), "PUBLIC_PAGE")));
+  return all.filter((_, i) => open[i]);
+}
+
 // Businesses saved before positions existed (or whose lookup failed) get one, a single
 // business per call and at most one lookup per ~1.5 s per instance (the map's fair use).
 // Explore calls it without waiting; nothing changes for the visitor if it fails.

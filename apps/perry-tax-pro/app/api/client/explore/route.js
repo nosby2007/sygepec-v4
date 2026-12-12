@@ -1,4 +1,4 @@
-import { publishedBusinesses } from "@/lib/business-booking";
+import { openBusinesses } from "@/lib/business-booking";
 import { exploreList } from "@/lib/explore";
 import { cleanPoint } from "@/lib/geo";
 import { mutationGuard, privateHeaders } from "@/lib/security";
@@ -11,7 +11,7 @@ export async function POST(req) {
   if (blocked) return blocked;
   const input = (await req.json().catch(() => null)) || {};
   try {
-    const list = await exploreList(await publishedBusinesses(), {
+    const list = await exploreList(await openBusinesses(), {
       country: String(input.country || "").slice(0, 3),
       near: input.near ? cleanPoint(input.near) : null,
       q: String(input.q || "").trim().slice(0, 60),
