@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import { fetchAvailability, postBooking } from "@/components/booking-client";
 import Icon from "@/components/Icon";
 import SlotPicker from "@/components/SlotPicker";
 import { money, siteUrl } from "@/lib/business-display";
 import SmsConsent from "@/components/SmsConsent";
 import { formatInZone } from "@/lib/timezone";
 
+// The booking page's form. The booking window of business websites is website/BookingFlow.js;
+// both use the same availability and booking API (booking-client.js).
 export default function PublicBookingForm({ slug, business, services, staff, preselect }) {
   const [serviceId, setServiceId] = useState(preselect);
   const [staffId, setStaffId] = useState("");
@@ -25,30 +28,25 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
 
   useEffect(() => {
     let cancelled = false;
-    const q = new URLSearchParams({ service: serviceId, days: "21", ...(staffId ? { staff: staffId } : {}) });
-    fetch(`/api/public/business/${slug}/availability?${q}`, { cache: "no-store" })
-      .then(async (res) => {
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Availability is temporarily unavailable.");
-        return body;
-      })
+    fetchAvailability(slug, { service: serviceId, staff: staffId, days: 21 })
       .then((body) => { if (!cancelled) setAvailability(body); })
       .catch((error) => { if (!cancelled) setAvailability({ error: error.message }); });
     return () => { cancelled = true; };
   }, [slug, serviceId, staffId, reload]);
 
   const choose = (setter) => (value) => { setter(value); setSlot(null); setAvailability(null); };
+  const chooseService = (id) => {
+    // Someone who does not offer the new service cannot stay selected.
+    const person = staff.find((p) => p.id === staffId);
+    if (person?.serviceIds.length && !person.serviceIds.includes(id)) setStaffId("");
+    choose(setServiceId)(id);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     if (!slot) return setState({ error: "Please pick a time." });
     setState({ busy: true });
-    const res = await fetch(`/api/public/business/${slug}/bookings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, serviceId, staffId: staffId || null, start: slot.start, startedAt, payDeposit: paying }),
-    });
-    const body = await res.json().catch(() => ({}));
+    const { body, ...res } = await postBooking(slug, { ...f, serviceId, staffId: staffId || null, start: slot.start, startedAt, payDeposit: paying });
     // A deposit: the time is held while the guest pays; the booking link comes by email.
     if (res.ok && body.depositUrl) return void window.location.assign(body.depositUrl);
     if (res.ok) return setState({ done: body });
@@ -88,7 +86,7 @@ export default function PublicBookingForm({ slug, business, services, staff, pre
           <label>Service</label>
           <div className="choice-grid" role="radiogroup" aria-label="Service">
             {services.map((s) => (
-              <button type="button" key={s.id} role="radio" aria-checked={serviceId === s.id} id={`svc-${s.id}`} className={`choice ${serviceId === s.id ? "active" : ""}`} onClick={() => choose(setServiceId)(s.id)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+              <button type="button" key={s.id} role="radio" aria-checked={serviceId === s.id} id={`svc-${s.id}`} className={`choice ${serviceId === s.id ? "active" : ""}`} onClick={() => chooseService(s.id)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
                 <b>{s.name}</b><span className="small muted">{money(s.priceCents, business.currency)} · {s.durationMinutes} min</span>
               </button>
             ))}

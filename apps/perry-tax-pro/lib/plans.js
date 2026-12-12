@@ -35,6 +35,8 @@ const PATH_FEATURES = [
   ["/m/business", "WORKSPACE"],
   ["/api/business/checkout", "INVOICES"],
   ["/api/business/portfolio", "PUBLIC_PAGE"],
+  ["/portal/business/website", "PUBLIC_PAGE"],
+  ["/api/business/website", "PUBLIC_PAGE"],
   ["/api/business/bookings", "BOOKINGS"],
   ["/api/business/appointments", "BOOKINGS"],
   ["/api/business/reminders", "BOOKINGS"],

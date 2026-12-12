@@ -52,6 +52,9 @@ async function removeNow(session, auth, records, token) {
     ...records.returns.map((r) => `taxReturns/${r.id}`),
     ...favorites.map((r) => `clientFavorites/${r.id}`),
     ...bookings.map((r) => `clientBookings/${r.id}`),
+    // The Studio needs a business profile, and a profile already sends the request to staff;
+    // this only clears a design left without one.
+    `bizWebsites/${session.uid}`,
     `taxMfa/${session.uid}`,
     `taxSupportCustomerIndex/${session.uid}`,
     `taxUsers/${session.uid}`,

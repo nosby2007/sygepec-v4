@@ -9,6 +9,7 @@ const ITEMS = [
   { icon: "card", title: "Getting paid by clients", text: "Connect your bank to take card payments", href: "/m/business/billing/bank" },
   { icon: "bell", title: "Notifications", text: "Bookings, cancellations, reviews and billing updates", href: "/m/business/notifications" },
   { icon: "qr", title: "Get booked: link & scan code", text: "Your booking link and a printable scan-to-book card", href: "/m/business/share" },
+  { icon: "sparkle", title: "Website Studio", text: "Template, colors and sections of your website, with a live preview", href: "/portal/business/website" },
   { icon: "layers", title: "Services", text: "Add services, prices, durations and photos", href: "/portal/business/workspace" },
   { icon: "clock", title: "Schedule & hours", text: "Opening hours, closed days, notice and cancellation rules", href: "/portal/business/profile" },
   { icon: "users", title: "Staff", text: "Add team members, their services and working hours", href: "/portal/business/team" },

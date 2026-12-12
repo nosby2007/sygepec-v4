@@ -576,3 +576,17 @@ describe("Password reset sign-out", () => {
     ok(await write("erin", "taxUsers/erin", user("erin", { name: "Erin New", sessionsValidAfter: after })));
   });
 });
+
+describe("Website Studio", () => {
+  // bizWebsites is server-only (lib/website.js): no rule matches it, so the catch-all denies
+  // everyone, the owner included. Drafts can only be read through the owner's own API.
+  test("nobody reads, lists or writes a website document with a client token", async () => {
+    await seed("bizWebsites/bizA", { tenantId: T, businessId: "bizA", draft: { template: "luxury" }, published: { template: "modern" } });
+    for (const uid of [null, "alice", "prep", "bizA", "bizB"]) {
+      denied(await read(uid, "bizWebsites/bizA"));
+      denied(await read(uid, "bizWebsites"));
+      denied(await write(uid, "bizWebsites/bizA", { tenantId: T, businessId: "bizA", draft: {} }));
+      denied(await write(uid, "bizWebsites/new", { tenantId: T, businessId: "bizA" }, true));
+    }
+  });
+});

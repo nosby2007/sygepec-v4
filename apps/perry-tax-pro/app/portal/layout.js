@@ -28,6 +28,7 @@ const businessLinks = [
   { href: "/portal/business/workspace", label: "Services & Billing", icon: "receipt" },
   { href: "/portal/business/team", label: "Team", icon: "user" },
   { href: "/portal/business/profile", label: "Public page", icon: "megaphone" },
+  { href: "/portal/business/website", label: "Website Studio", icon: "sparkle" },
   { href: "/portal/business/directory", label: "Directory & stats", icon: "store" },
   { href: "/portal/business/accounting", label: "Accounting", icon: "book" },
   { href: "/portal/business/plan", label: "Plan & payments", icon: "wallet" },
