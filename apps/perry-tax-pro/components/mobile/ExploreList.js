@@ -7,12 +7,14 @@ import NearMe from "@/components/mobile/NearMe";
 import { initials } from "@/components/mobile/format";
 import { api } from "@/components/mobile/native";
 import { nearCookie, parseNear } from "@/lib/geo";
+import { countryFromLanguages } from "@/lib/regions";
 
 // Explore's country picker, "Near me" and list. Both choices stay on this device:
 //   ib_country  the chosen country, for a year
 //   ib_near     "lat,lng" rounded to about 1 km, for a day
-// Firebase Hosting forwards only the __session cookie, so the server page cannot read
-// them: it renders the default list, and this asks /api/client/explore for the right one.
+// Firebase Hosting forwards only the __session cookie and drops Accept-Language, so the
+// server page knows neither them nor the browser's language: it renders the default list,
+// and this asks /api/client/explore for the right one.
 function readCookie(name) {
   const hit = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
   return hit ? decodeURIComponent(hit.slice(name.length + 1)) : "";
@@ -20,6 +22,8 @@ function readCookie(name) {
 const writeCookie = (name, value, maxAge) => {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; samesite=lax; secure`;
 };
+
+const browserLanguages = () => (navigator.languages || [navigator.language]).join(",");
 
 export default function ExploreList({ initial, q, children }) {
   const [list, setList] = useState(initial);
@@ -35,7 +39,7 @@ export default function ExploreList({ initial, q, children }) {
     setBusy(true);
     setError("");
     try {
-      const next = await api("/api/client/explore", { body: { country: readCookie("ib_country"), near: at, q } });
+      const next = await api("/api/client/explore", { body: { country: readCookie("ib_country"), near: at, q, languages: browserLanguages() } });
       if (turn === latest.current) setList(next);
     } catch (e) {
       if (turn === latest.current) setError(e.message);
@@ -45,10 +49,13 @@ export default function ExploreList({ initial, q, children }) {
   }, [q]);
 
   useEffect(() => {
-    if (!readCookie("ib_country") && !readCookie("ib_near")) return undefined;
+    // Nothing chosen: only worth asking when there is another country to show first.
+    const home = countryFromLanguages(browserLanguages());
+    const elsewhere = initial.options.length > 1 && home !== initial.country && initial.options.some(([code]) => code === home);
+    if (!readCookie("ib_country") && !readCookie("ib_near") && !elsewhere) return undefined;
     const start = setTimeout(load, 0);
     return () => clearTimeout(start);
-  }, [load]);
+  }, [load, initial]);
 
   const pickCountry = (code) => { writeCookie("ib_country", code, 31536000); load(); };
   const pickNear = (point) => { writeCookie("ib_near", point ? nearCookie(point) : "", point ? 86400 : 0); load(); };
