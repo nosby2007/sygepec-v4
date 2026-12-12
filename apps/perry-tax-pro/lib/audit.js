@@ -15,6 +15,7 @@ export const AUDIT_LABELS = {
   CHECKOUT: "Checkout (mobile app)",
   PORTFOLIO_ADDED: "Added a portfolio photo",
   PORTFOLIO_REMOVED: "Removed a portfolio photo",
+  WEBSITE_PUBLISHED: "Published their website design",
   LOGIN_FAILED: "Failed sign-in",
   LOGOUT: "Signed out",
   MFA_ENABLED: "Turned on two-step sign-in",
