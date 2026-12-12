@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
 import { publicServices, publicStaff, resolveBusiness } from "@/lib/business-booking";
-import PublicBookingForm from "./PublicBookingForm";
+import PublicBookingForm from "@/components/PublicBookingForm";
 import { currencyOf } from "@/lib/regions";
 import { matchServiceByName } from "@/lib/business-display";
 
