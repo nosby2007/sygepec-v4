@@ -1,4 +1,5 @@
 // Client app helpers with no server imports, shared by the screens, the server code and tests.
+import { categoryOf } from "@/lib/directory-shared";
 import { COUNTRIES, placeLine } from "@/lib/regions";
 
 export const OPEN_STATUSES = ["REQUESTED", "CONFIRMED"];
@@ -56,15 +57,37 @@ export function exploreCountry(businesses, { chosen = "", detected = "" } = {}) 
   };
 }
 
-export function searchBusinesses(businesses, query) {
-  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return businesses;
+// Words people type around what they want: "braids near me in Perry" means braids + Perry.
+const FILLER = new Set(["a", "an", "and", "at", "by", "for", "in", "me", "my", "near", "nearby", "of", "on", "the", "to"]);
+const plain = (text) => ` ${String(text || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+// Cut to the root, so "braids" finds "Braiding" and "doctors" finds "doctor".
+const root = (w) => (w.length > 5 ? w.replace(/(ing|es|s)$/, "") : w.replace(/s$/, ""));
+// Every word must start a word of the text. Up to three letters it must be the whole word:
+// "car" finds "Car wash" and "cars", never "Wound care".
+const hasWords = (text, words) => words.every((w) => (w.length > 3 ? text.includes(` ${root(w)}`) : [w, `${w}s`].some((v) => text.includes(` ${v} `))));
+const wordsOf = (query) => {
+  const all = plain(query).trim().split(" ").filter(Boolean).slice(0, 8);
+  const useful = all.filter((w) => !FILLER.has(w));
+  return useful.length ? useful : all;
+};
+const placeText = (b) => `${b.city || ""} ${b.state || ""} ${b.country ? placeLine(b.city, b.region, b.country) : ""}`;
+
+// One search for the website and the app: name, tagline, services, place and the words of
+// the business's category. `city` narrows by place only ("Perry" is also in business names).
+export function searchBusinesses(businesses, query, city = "") {
+  const words = wordsOf(query);
+  const place = wordsOf(city);
+  if (!words.length && !place.length) return businesses;
   return businesses.filter((b) => {
-    const text = `${b.name} ${b.tagline || ""} ${b.city || ""} ${b.state || ""} ${b.country ? placeLine(b.city, b.region, b.country) : ""} ${(b.services || []).join(" ")}`.toLowerCase();
-    return words.every((w) => text.includes(w));
+    const where = placeText(b);
+    if (place.length && !hasWords(plain(where), place)) return false;
+    const cat = categoryOf(b.category);
+    return hasWords(plain([b.name, b.tagline, where, ...(b.services || []), cat?.label, ...(cat?.words || [])].join(" ")), words);
   });
 }
 
+// The shortcuts that find at least one business, so none leads to an empty page.
+export const usefulShortcuts = (businesses, shortcuts) => shortcuts.filter((s) => searchBusinesses(businesses, s.q).length > 0);
 export function averageRating(reviews) {
   if (!reviews?.length) return null;
   return Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10;

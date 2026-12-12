@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import { photoSet, photoUrl } from "@/lib/photo-url";
 import { useSite } from "./BusinessWebsite";
 import BookingFlow from "./BookingFlow";
 import Dialog from "./Dialog";
@@ -13,7 +14,7 @@ export function ServiceDialog({ id }) {
   const team = view.team.filter((p) => !p.serviceIds.length || p.serviceIds.includes(s.id));
   return (
     <Dialog label={s.name} onClose={close}>
-      {s.image && <Photo src={s.image} alt="" eager className="bw-dialog-media" />}
+      {s.image && <Photo src={s.image} alt="" sizes="(max-width: 640px) 100vw, 560px" eager className="bw-dialog-media" />}
       <h2>{s.name}</h2>
       <p className="bw-dialog-meta"><b>{s.price}</b><span><Icon name="clock" size={15} /> {duration(s.durationMinutes)}</span></p>
       {s.description && <p className="bw-pre">{s.description}</p>}
@@ -64,7 +65,13 @@ export function GalleryDialog({ index }) {
   // The next and previous photos are fetched early, so moving is instant.
   useEffect(() => {
     if (!many) return;
-    for (const step of [1, -1]) new Image().src = photos[(at + step + photos.length) % photos.length].url;
+    for (const step of [1, -1]) {
+      const next = new Image();
+      next.sizes = "100vw";
+      const url = photos[(at + step + photos.length) % photos.length].url;
+      next.srcset = photoSet(url) || "";
+      next.src = photoUrl(url, 828);
+    }
   }, [at, many, photos]);
 
   if (!photo) return null;

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
+import VisitorFrame from "@/components/website/VisitorFrame";
 import { APP_SCHEMES } from "@/lib/app-mode";
 
-export const metadata = { title: "Back to the app", robots: { index: false } };
+export const metadata = { title: { absolute: "Back to the app" }, description: null, openGraph: { images: [] }, twitter: { card: "summary", images: [] }, robots: { index: false } };
 
 const VIEWS = {
   paid: { icon: "check", title: "Payment received", text: "Thank you. Your payment is recorded and a receipt from Stripe is on its way." },
@@ -19,6 +20,7 @@ export default async function Page({ searchParams }) {
   const view = VIEWS[params?.status] || VIEWS.pending;
   const scheme = APP_SCHEMES[params?.app];
   return (
+    <VisitorFrame>
     <main className="signed-out">
       <div className="signed-out-card">
         <span className="signed-out-icon"><Icon name={view.icon} size={30} /></span>
@@ -26,8 +28,9 @@ export default async function Page({ searchParams }) {
         <p>{view.text}</p>
         {scheme
           ? <a id="back-to-app" href={`${scheme}://open`} className="btn btn-primary btn-lg">Back to the app</a>
-          : <Link href="/tax" className="btn btn-ghost btn-lg">Close</Link>}
+          : <Link href="/" className="btn btn-ghost btn-lg">Close</Link>}
       </div>
     </main>
+    </VisitorFrame>
   );
 }

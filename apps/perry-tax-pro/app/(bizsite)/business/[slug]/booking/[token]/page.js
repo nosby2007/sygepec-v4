@@ -1,13 +1,14 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { bookingSettingsOf, guestCanChange, openGuestBooking } from "@/lib/business-booking";
+import { bookingSettingsOf, guestCanChange, openGuestBooking, resolveBusiness } from "@/lib/business-booking";
 import { money } from "@/lib/business-display";
 import { currencyOf } from "@/lib/regions";
 import { formatInZone, zoneLabel } from "@/lib/timezone";
+import VisitorFrame from "@/components/website/VisitorFrame";
 import GuestBookingActions from "./GuestBookingActions";
 
 // The token in the URL is the guest's only key to this booking: never index or cache it.
-export const metadata = { title: "Your booking", robots: { index: false, follow: false } };
+export const metadata = { title: { absolute: "Your booking" }, description: null, openGraph: { images: [] }, twitter: { card: "summary", images: [] }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 const STATUS = {
@@ -15,15 +16,18 @@ const STATUS = {
   CANCELLED: "Cancelled", NO_SHOW: "Marked as missed",
 };
 
+
 export default async function GuestBookingPage({ params }) {
   const { slug, token } = await params;
   const opened = await openGuestBooking(token);
   if (!opened) {
     return (
+      <VisitorFrame profile={await resolveBusiness(slug)}>
       <main className="section container" style={{ maxWidth: 720, paddingTop: 60 }}>
         <div className="alert alert-error"><Icon name="alert" size={16} />This booking link is not valid. Check that you copied the whole link, or contact the business.</div>
         <Link href={`/business/${slug}`} className="btn btn-ghost mt">Back to the business</Link>
       </main>
+      </VisitorFrame>
     );
   }
   const { dto: b, profile } = opened;
@@ -32,6 +36,7 @@ export default async function GuestBookingPage({ params }) {
   const zone = b.time_zone || settings.timeZone;
 
   return (
+    <VisitorFrame profile={profile && { ...profile, businessId: opened.booking.businessId }}>
     <main className="section container" style={{ maxWidth: 760, paddingTop: 48 }}>
       <Link href={`/business/${opened.slug || slug}`} className="small muted row nowrap" style={{ marginBottom: 12 }}><Icon name="back" size={14} /> {profile?.name}</Link>
       <div className="card stack">
@@ -59,5 +64,6 @@ export default async function GuestBookingPage({ params }) {
           )}
       </div>
     </main>
+    </VisitorFrame>
   );
 }

@@ -534,3 +534,31 @@
 @media (max-width: 380px) {
   .bw-wrap { width: calc(100% - 32px); }
 }
+
+/* ---- Booking page and the pages around it (BusinessFrame.js) ------------------- */
+.bw-frame { min-height: 0; }
+.bw-frame:has(.bw-bookpage) { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; }
+.bw-frame .bw-header { position: static; }
+.bw-frame .bw-header-in { display: flex; justify-content: space-between; }
+.bw-frame-call { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; flex: none; font-weight: 600; white-space: nowrap; }
+.bw-frame-call:hover { text-decoration: underline; text-underline-offset: 4px; }
+.bw-frame-legal { display: flex; gap: 20px; }
+.bw-frame-plain { min-height: calc(100dvh - 140px); }
+.pub.bw-frame-plain .signed-out { min-height: inherit; }
+.bw-bookpage .bw-flow-name { display: none; }
+.bw-bookpage { padding-block: clamp(24px, 4cqw, 48px); }
+.bw-bookpage h1 { font-size: clamp(1.6rem, 1.2rem + 1.8cqw, 2.3rem); font-weight: 600; line-height: 1.15; margin-bottom: clamp(16px, 2cqw, 26px); }
+.bw-bookpage .bw-flow { height: auto; min-height: 620px; border: 1px solid var(--bw-line); border-radius: min(20px, var(--flow-r) + 4px); overflow: clip; }
+.bw-bookpage .bw-flow-scroll { overflow: visible; }
+.bw-bookpage .bw-flow-summary { padding-top: 28px; }
+.bw-bookpage .bw-flow-summary h3 { margin-top: 0; padding-right: 0; }
+.bw-bookpage .bw-flow-foot { position: sticky; bottom: 0; background: var(--bw-bg); z-index: 2; }
+@container bw (max-width: 640px) {
+  .bw-frame-call span { display: none; }
+  .bw-frame-call { width: 44px; justify-content: center; border: 1px solid currentColor; border-radius: 50%; }
+  .bw-bookpage { width: 100%; padding-bottom: 0; }
+  .bw-bookpage h1 { padding-inline: 18px; }
+  .bw-bookpage > p { padding-inline: 18px; }
+  .bw-bookpage .bw-flow { min-height: 70dvh; border-width: 1px 0 0; border-radius: 0; }
+  .bw-bookpage .bw-flow-rail { padding-top: 14px; }
+}

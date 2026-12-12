@@ -16,7 +16,7 @@ function Hero() {
           <HeroActions />
           <div className="bw-facts"><TodayHours /><Phone /></div>
         </div>
-        <div className="bw-hero-media">{photo ? <Photo src={photo} eager /> : <Initials name={view.name} />}</div>
+        <div className="bw-hero-media">{photo ? <Photo src={photo} sizes="(max-width: 860px) 100vw, 580px" eager /> : <Initials name={view.name} />}</div>
       </div>
     </section>
   );
@@ -31,7 +31,7 @@ function Services({ section }) {
       <ul className="bw-cards">
         {view.services.map((s, i) => (
           <li key={s.id} className="bw-card" hidden={more.hidden(i)}>
-            {s.image && <Photo src={s.image} />}
+            {s.image && <Photo src={s.image} sizes="(max-width: 700px) 100vw, 390px" />}
             <div className="bw-card-body">
               <h3>{s.name}</h3>
               {s.description && <p className="bw-clamp">{s.description}</p>}
@@ -51,7 +51,7 @@ function Gallery({ section }) {
   const more = useMore(view.photos, 9);
   return (
     <Section section={section}>
-      <ul className="bw-mosaic">{view.photos.map((p, i) => <li key={p.id} hidden={more.hidden(i)}><PhotoButton photo={p} index={i} /></li>)}</ul>
+      <ul className="bw-mosaic">{view.photos.map((p, i) => <li key={p.id} hidden={more.hidden(i)}><PhotoButton photo={p} index={i} sizes={i ? undefined : "(max-width: 700px) 100vw, 580px"} /></li>)}</ul>
       {more.button("photos")}
     </Section>
   );

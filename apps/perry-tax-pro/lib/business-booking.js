@@ -321,7 +321,7 @@ export async function fillMissingPosition(businesses, nowMs = Date.now()) {
   return true;
 }
 
-export async function resolveBusiness(slugInput) {
+async function publishedBySlug(slugInput) {
   const slug = cleanSlug(slugInput);
   if (!slug) return null;
   const link = await getDocument(`bizSlugs/${slug}`, null).catch(() => null);
@@ -329,9 +329,24 @@ export async function resolveBusiness(slugInput) {
   if (!businessId) return null;
   const profile = await getDocument(`bizProfiles/${businessId}`, null).catch(() => null);
   if (!profile || profile.status !== "PUBLISHED" || profile.tenantId !== TAX_TENANT || profile.slug !== slug) return null;
-  // The public page and online booking need an active plan (any plan) or the trial.
-  if (!allows(await getEntitlement(businessId), "PUBLIC_PAGE")) return null;
   return { ...profile, businessId };
+}
+
+// The public page and online booking need an active plan (any plan) or the trial.
+const hasPublicPage = async (businessId) => allows(await getEntitlement(businessId), "PUBLIC_PAGE");
+
+export async function resolveBusiness(slugInput) {
+  const profile = await publishedBySlug(slugInput);
+  return profile && (await hasPublicPage(profile.businessId)) ? profile : null;
+}
+
+// The same check, with what the page shows (read(profile)) fetched at the same time: pages
+// answer sooner. Without a plan nothing is returned.
+export async function resolveBusinessWith(slugInput, read) {
+  const profile = await publishedBySlug(slugInput);
+  if (!profile) return null;
+  const [open, data] = await Promise.all([hasPublicPage(profile.businessId), read(profile)]);
+  return open ? { profile, ...data } : null;
 }
 
 export async function publicServices(businessId) {

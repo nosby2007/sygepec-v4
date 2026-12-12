@@ -54,7 +54,7 @@ export async function startDeposit({ bookingId, booking, profile, plan, manageUr
     payment_intent_data: { description: `${profile.name}: ${description} (${booking.customerName})` },
     expires_at: expiresAt,
     success_url: `${SITE}/pay/thanks?session_id={CHECKOUT_SESSION_ID}&acct=${acct}${inApp}`,
-    cancel_url: `${SITE}/pay/thanks?cancelled=1&deposit=1${inApp}`,
+    cancel_url: `${SITE}/pay/thanks?cancelled=1&deposit=1${profile.slug ? `&b=${profile.slug}` : ""}${inApp}`,
   }, fetch, acct);
   const token = await serviceToken();
   const now = new Date().toISOString();

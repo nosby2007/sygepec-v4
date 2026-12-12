@@ -6,7 +6,7 @@ import { growthFacts, growthLevels, LEVELS } from "./growth-levels.js";
 import { safeNext } from "./idle.js";
 import { featureForPath } from "./plans.js";
 import { retainedReasons } from "./account-deletion-rules.js";
-import { averageRating, clientBookingRecord, clientFeedbackRecord, favoriteId, favoriteRecord, searchBusinesses, splitBookings } from "./client-app.js";
+import { averageRating, clientBookingRecord, clientFeedbackRecord, favoriteId, favoriteRecord, searchBusinesses, splitBookings, usefulShortcuts } from "./client-app.js";
 
 // ---- Checkout ------------------------------------------------------------------------------
 
@@ -120,6 +120,19 @@ test("explore search matches every word across name, services and city", () => {
   assert.deepEqual(searchBusinesses(list, "loc atlanta").map((b) => b.name), ["Ama's Braiding Studio"]);
   assert.deepEqual(searchBusinesses(list, "HAIRCUT").map((b) => b.name), ["Fresh Fade"]);
   assert.equal(searchBusinesses(list, "nails").length, 0);
+  const names = (...query) => searchBusinesses([...list,
+    { name: "Perry Home Care", tagline: "Wound care at home", city: "Macon", state: "GA", category: "health-care", services: [] },
+    { name: "Nadège Coiffure", tagline: "", city: "perry", state: "GA", category: "hair-braiding", services: ["Boho braid"] },
+  ], ...query).map((b) => b.name);
+  assert.deepEqual(names("boho braids near me"), ["Nadège Coiffure"], "services, plurals and filler words");
+  assert.deepEqual(names("cornrows"), ["Ama's Braiding Studio", "Nadège Coiffure"], "words of the category");
+  assert.deepEqual(names("doctor"), ["Perry Home Care"]);
+  assert.deepEqual(names("car"), [], "short words are whole words");
+  assert.deepEqual(names("nadege"), ["Nadège Coiffure"], "accents do not matter");
+  assert.deepEqual(names("", "Perry, GA"), ["Nadège Coiffure"], "a city is a place, not a name");
+  assert.deepEqual(names("braids", "atlanta"), ["Ama's Braiding Studio"]);
+  assert.deepEqual(names("near me").length, 0, "only filler words are searched as typed");
+  assert.deepEqual(usefulShortcuts(list, [{ q: "braids" }, { q: "travel" }]), [{ q: "braids" }]);
   assert.equal(averageRating([{ rating: 5 }, { rating: 4 }, { rating: 4 }]), 4.3);
   assert.equal(averageRating([]), null);
 });
