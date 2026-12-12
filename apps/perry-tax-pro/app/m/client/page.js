@@ -15,6 +15,7 @@ import { formatInZone } from "@/lib/timezone";
 import Icon from "@/components/Icon";
 import Bell from "@/components/mobile/Bell";
 import { initials } from "@/components/mobile/format";
+import { BLOCK_COOKIE, parseIdList } from "@/lib/content-safety";
 
 export const metadata = { title: "Explore" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,10 @@ export const dynamic = "force-dynamic";
 // service or city. Open to everyone so new clients can look around before signing up.
 export default async function Page({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const [session, all, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
+  const [session, published, jar, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), cookies(), headers()]);
+  // Businesses this person blocked (report/block, App Store guideline 1.2) never show.
+  const blocked = parseIdList(jar.get(BLOCK_COOKIE)?.value);
+  const all = blocked.length ? published.filter((b) => !blocked.includes(b.businessId)) : published;
   // Businesses of the person's country first: their saved choice, else their browser's.
   const place = exploreCountry(all, { chosen: jar.get("ib_country")?.value, detected: countryFromLanguages(head.get("accept-language")) });
   // "Near me": the position the browser keeps (about 1 km), nearest first (lib/geo.js).

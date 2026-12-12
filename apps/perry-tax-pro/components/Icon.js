@@ -28,6 +28,8 @@ const PATHS = {
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
   check: "M20 6 9 17l-5-5",
   x: "M18 6 6 18M6 6l12 12",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  flag: "M4 22V4M4 4h13l-2 4 2 4H4",
   arrow: "M5 12h14M13 6l6 6-6 6",
   back: "M19 12H5M11 18l-6-6 6-6",
   plus: "M12 5v14M5 12h14",
