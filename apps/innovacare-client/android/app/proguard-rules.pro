@@ -1,21 +1,11 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Release builds run R8 (shrink + obfuscate), which Google Play asks for.
+# Capacitor's own rules (kept plugin classes and @PluginMethod methods) come in through
+# the capacitor-android library; Firebase and AndroidX bring theirs the same way.
+# The WebView @JavascriptInterface bridge is kept by proguard-android-optimize.txt.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Readable crash stack traces in Play Console (upload mapping.txt from the build artifacts).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Plugin option/result classes read by reflection in some Capacitor plugins.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
