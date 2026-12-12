@@ -38,6 +38,7 @@ const BUSINESS_PORTAL = {
     { target: side("Services & Billing"), title: "Services and billing", body: "Your services and prices, invoices and pay links. Send a link and the customer pays online." },
     { target: side("Plan & payments"), title: "Get paid", body: "Connect your bank account once, through Stripe, to receive online payments. Your plan is managed here too." },
     { target: side("Public page"), title: "Your public page", body: "What customers see: your services, photos, hours and online booking." },
+    { target: side("Website Studio"), title: "Your website's look", body: "Pick a template, colors and sections, see the result live, then publish it." },
     { target: side("Growth hub"), title: "Grow", body: "Reminders, reviews and campaigns to bring customers back." },
     { target: side("Team"), title: "Your team", body: "Invite staff and choose what each person can see and do." },
     { target: side("Accounting"), title: "Books and taxes", body: "Income and expenses through the year, a tax set-aside, and a year-end package for your preparer." },

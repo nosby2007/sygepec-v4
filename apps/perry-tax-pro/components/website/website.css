@@ -15,7 +15,7 @@
 .bw ul { list-style: none; margin: 0; padding: 0; }
 .bw dl, .bw dd, .bw figure, .bw blockquote { margin: 0; }
 .bw img { display: block; max-width: 100%; }
-.bw button { font: inherit; color: inherit; cursor: pointer; }
+:where(.bw) button { font: inherit; color: inherit; cursor: pointer; }
 .bw :focus-visible { outline: 3px solid var(--bw-primary-text); outline-offset: 3px; }
 .bw-wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
 .bw-section { padding-block: clamp(52px, 7cqw, 104px); scroll-margin-top: 64px; }

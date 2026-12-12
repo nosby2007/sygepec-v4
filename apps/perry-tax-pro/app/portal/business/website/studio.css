@@ -1,0 +1,87 @@
+/* Website Studio (app/portal/business/website). The website itself is components/website/website.css. */
+.ws-gap { margin-top: 14px; }
+.ws-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.ws-overview-text { display: grid; gap: 8px; min-width: 0; }
+.ws-url { font-size: 1.15rem; overflow-wrap: anywhere; }
+.ws-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--border); }
+.app-mode .ws-bar { top: calc(56px + env(safe-area-inset-top)); }
+.ws-saved { margin-right: auto; }
+.ws-tabs { display: none; }
+.ws-grid { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 24px; margin-top: 18px; align-items: start; }
+.ws-panel, .ws-preview { min-width: 0; }
+.ws-set { border: 1px solid var(--border); margin: 0; min-width: 0; display: grid; gap: 14px; }
+.ws-set legend { float: left; padding: 0; font: 600 1.1rem var(--font-display); }
+.ws-set legend + * { clear: both; }
+.ws-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; align-items: start; }
+
+.ws-templates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ws-template { display: grid; gap: 8px; align-content: start; padding: 6px 6px 10px; border: 1.5px solid var(--border); border-radius: 14px; cursor: pointer; position: relative; }
+.ws-template:hover { border-color: var(--border-strong); }
+.ws-template.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.ws-template:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
+.ws-template input { position: absolute; opacity: 0; }
+.ws-template-text { display: grid; gap: 2px; padding: 0 6px; line-height: 1.35; }
+.ws-mini { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 12px 1fr; gap: 6px; height: 104px; padding: 12px; border-radius: 9px; overflow: hidden; background: var(--bw-bg); color: var(--bw-text); border: 1px solid var(--bw-line); }
+.ws-mini b { grid-column: 1 / -1; font-family: var(--bw-heading); font-size: 1rem; line-height: 1.1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ws-mini i { display: block; border-radius: 3px; background: var(--bw-surface); }
+.ws-mini i.p { background: var(--bw-primary); width: 46px; border-radius: min(var(--bw-btn-radius), 6px); }
+.ws-mini i.a { background: none; }
+.ws-mini-modern i.a { grid-row: 1 / 3; grid-column: 2; background: var(--bw-surface); }
+.ws-mini-modern b { grid-column: 1; }
+.ws-mini-luxury { justify-items: center; text-align: center; grid-template-columns: 1fr; }
+.ws-mini-luxury b { font-size: 1.35rem; max-width: 100%; }
+.ws-mini-luxury i.a { display: none; }
+.ws-mini-luxury i.l { width: 80%; height: 1px; background: var(--bw-muted); }
+.ws-mini-corporate { border-top: 12px solid var(--bw-primary); }
+.ws-mini-corporate i.l { border: 1px solid var(--bw-line); }
+.ws-mini-creative { background: linear-gradient(var(--bw-primary) 58%, var(--bw-bg) 58%); color: var(--bw-on-primary); }
+.ws-mini-creative b { font-size: 1.5rem; font-weight: 700; letter-spacing: -.04em; }
+.ws-mini-creative i.p { background: var(--bw-accent); }
+.ws-mini-creative i.l { background: var(--bw-accent); border-radius: 8px; }
+.ws-mini-creative i.l:last-child { background: var(--bw-primary); }
+
+.ws-color { display: flex; gap: 8px; }
+.ws-color input[type="color"] { flex: none; width: 46px; height: 46px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.ws-color .input { min-width: 0; font-variant-numeric: tabular-nums; }
+.ws-linkbtn { justify-self: start; align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--blue); font: 600 .8rem var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.ws-sections { list-style: none; margin: 0; padding: 0; display: grid; }
+.ws-sections li { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--border); }
+.ws-sections li:first-child { border-top: 0; padding-top: 0; }
+.ws-sections .off b { color: var(--muted); }
+.ws-sections p { margin: 0; }
+.ws-sections p a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.ws-empty { color: var(--gold-ink); }
+.ws-section-head { display: flex; align-items: center; gap: 4px; }
+.ws-check { display: flex; align-items: center; gap: 10px; margin-right: auto; min-height: 40px; cursor: pointer; }
+.ws-check input { width: 20px; height: 20px; accent-color: var(--blue); }
+.ws-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+.ws-icon:disabled { opacity: .35; cursor: default; }
+.ws-icon .icon { rotate: 90deg; }
+.ws-icon.up-btn .icon { rotate: -90deg; }
+
+.ws-history summary { font: 600 1.1rem var(--font-display); cursor: pointer; }
+.ws-history ul { list-style: none; margin: 0; padding: 0; }
+.ws-history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.ws-history li .pill { margin-left: 8px; }
+.ws-reset { align-self: flex-start; }
+
+.ws-preview { position: sticky; top: 74px; }
+.ws-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ws-frame { position: relative; height: calc(100vh - 160px); min-height: 480px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface-3); }
+.ws-frame-in { position: absolute; top: 0; left: 50%; transform-origin: top center; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+
+@media (max-width: 1180px) {
+  .ws-tabs { display: inline-flex; }
+  .ws-grid { grid-template-columns: minmax(0, 1fr); }
+  .ws-grid[data-tab="design"] .ws-preview, .ws-grid[data-tab="preview"] .ws-panel { display: none; }
+  .ws-preview { position: static; }
+}
+@media (max-width: 560px) {
+  .ws-bar .ws-tabs { width: 100%; }
+  .ws-tabs button { flex: 1; }
+  .ws-frame { height: calc(100dvh - 250px); }
+}
+@media (max-width: 980px) {
+  .shell .ws-bar { top: 60px; }
+}
