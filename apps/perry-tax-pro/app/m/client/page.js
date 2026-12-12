@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getFirebaseSession } from "@/lib/auth";
-import { fillMissingPosition, publishedBusinesses } from "@/lib/business-booking";
+import { fillMissingPosition, openBusinesses } from "@/lib/business-booking";
 import { mediaUrl } from "@/lib/business-display";
 import { headers } from "next/headers";
 import { exploreList } from "@/lib/explore";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 // service or city. Open to everyone so new clients can look around before signing up.
 export default async function Page({ searchParams }) {
   const q = String((await searchParams)?.q || "").trim().slice(0, 60);
-  const [session, all, head] = await Promise.all([getFirebaseSession(), publishedBusinesses(), headers()]);
+  const [session, all, head] = await Promise.all([getFirebaseSession(), openBusinesses(), headers()]);
   fillMissingPosition(all).catch(() => null);
   // Businesses of the browser's country first. A country the person chose and "Near me" are
   // kept in their browser and applied by ExploreList.
