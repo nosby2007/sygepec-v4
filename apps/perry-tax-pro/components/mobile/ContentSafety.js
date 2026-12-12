@@ -7,8 +7,9 @@ import BaseSheet from "@/components/mobile/Sheet";
 
 // The buttons sit in the business cover, whose entrance animation (a transform) would trap
 // a position:fixed sheet inside it, and whose ".m-cover-tools > *" button styles would
-// apply to it: render the sheet at the end of <body> instead.
-const Sheet = (props) => createPortal(<BaseSheet {...props} />, document.body);
+// apply to it: render the sheet at the end of .m-app instead (it holds the --m-* variables
+// the sheet and buttons need; <body> does not).
+const Sheet = (props) => createPortal(<BaseSheet {...props} />, document.querySelector(".m-app") || document.body);
 import { api, tap } from "@/components/mobile/native";
 import { BLOCK_COOKIE, HIDE_COOKIE, REPORT_REASONS, toggleId } from "@/lib/content-safety";
 
