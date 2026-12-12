@@ -1,11 +1,14 @@
 import Link from "next/link";
-import Image from "next/image";
 import Icon from "@/components/Icon";
 import ProductCard from "./ProductCard";
 import { visibleProducts } from "@/lib/platform-visibility";
-import { CategoryTiles, DirectorySearch } from "@/components/Directory";
+import PlaceCards from "@/components/find/PlaceCards";
+import SearchForm from "@/components/find/SearchForm";
+import HeroPhoto from "@/components/find/HeroPhoto";
+import Shortcuts from "@/components/find/Shortcuts";
+import { openBusinesses } from "@/lib/business-booking";
 import { directoryEntries } from "@/lib/directory";
-import { HOME_CITY, directoryIndex } from "@/lib/directory-shared";
+import { cityNames, exploreList } from "@/lib/explore";
 
 // Tax leads the home page title and description: it is what most visitors search for.
 // Brand first, so it does not compete with /tax for the same search.
@@ -22,49 +25,58 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
+const ON_HOME = 6;
+
+// The home page opens on the service search; InnovaCare's own products come after it.
 export default async function PlatformHome() {
-  const [list, entries] = await Promise.all([visibleProducts(), directoryEntries().catch(() => [])]);
-  const index = directoryIndex(entries);
-  const find = list.some((p) => p.key === "services");
+  const [list, entries, open] = await Promise.all([visibleProducts(), directoryEntries().catch(() => []), openBusinesses().catch(() => [])]);
+  // Same order as the directory (merit, never payment).
+  const rank = new Map(entries.map((e, i) => [e.id, i]));
+  const ranked = [...open].sort((a, b) => (rank.get(a.businessId) ?? Infinity) - (rank.get(b.businessId) ?? Infinity));
+  const local = await exploreList(ranked, { country: "ALL" });
+  const products = list.filter((p) => p.key !== "services");
   return (
     <main>
-      <section className="plat-hero plat-home-hero">
-        <div className="container plat-hero-grid">
-          <div className="plat-hero-copy">
-            <span className="eyebrow">InnovaCare Software</span>
-            <h1>One platform for the work that keeps people cared for.</h1>
-            <p>Taxes, training, compliance and software for care organizations and small businesses. Choose where you want to go.</p>
-            <div className="row">
-              <a href="#products" className="btn btn-primary btn-lg">See our products</a>
-              {find ? <Link href="/find" className="btn btn-light btn-lg"><Icon name="search" size={18} /> Find a service</Link> : <Link href="/software" className="btn btn-light btn-lg">Software services</Link>}
+      <section className="plat-hero find-hero">
+        <HeroPhoto />
+        <div className="container">
+          <h1>What do you need today?</h1>
+          <p>Find a local business, see its prices and book a time online.</p>
+          {list.some((p) => p.key === "services")
+            ? <><SearchForm cities={cityNames(open)} /><Shortcuts show={local.shortcuts} /></>
+            : <Link href="/business" className="btn btn-primary btn-lg">List your business</Link>}
+        </div>
+      </section>
+      {local.items.length > 0 && (
+        <section className="section container find-section">
+          <div className="find-head">
+            <h2>Book with a local business</h2>
+            <div className="find-tools">
+              {local.items.length > ON_HOME && <Link href="/find">See all {local.items.length}</Link>}
+              <Link href="/business/directory">Browse the directory</Link>
             </div>
           </div>
-          <figure className="plat-hero-media">
-            <Image src="/photos/software/hero.jpg" alt="A modern digital workspace representing InnovaCare Software products" fill priority sizes="(max-width: 900px) 100vw, 44vw" />
-            <figcaption>Connected software for care teams and growing businesses.</figcaption>
-          </figure>
+          <PlaceCards items={local.items.slice(0, ON_HOME)} />
+        </section>
+      )}
+      <section className="find-owner">
+        <div className="container">
+          <div>
+            <h2>Run a business?</h2>
+            <p>Get your own page, take bookings and card payments, and keep your books with InnovaBook.</p>
+          </div>
+          <Link href="/business" className="btn btn-primary btn-lg"><Icon name="store" size={18} /> List your business</Link>
         </div>
       </section>
       <section className="section container" id="products">
         <div className="plat-head">
-          <h2>Our products</h2>
-          <p className="muted">Each one opens its own space. You can move between them from the menu at the top.</p>
+          <h2>More from InnovaCare Software</h2>
+          <p className="muted">Taxes, training, compliance and software for care teams and small businesses.</p>
         </div>
-        <div className="plat-grid">
-          {list.map((p) => <div key={p.key} id={p.key} className="plat-anchor"><ProductCard product={p} id={`product-${p.key}`} /></div>)}
+        <div className="plat-grid find-products">
+          {products.map((p) => <div key={p.key} id={p.key} className="plat-anchor"><ProductCard product={p} id={`product-${p.key}`} /></div>)}
         </div>
       </section>
-      {entries.length > 0 && (
-        <section className="section container" id="local-directory">
-          <div className="plat-head">
-            <h2>Local businesses in Perry</h2>
-            <p className="muted">{entries.length} businesses from Perry to Warner Robins: find one near you, call or book online.</p>
-          </div>
-          <DirectorySearch cities={index.cities} />
-          <div className="mt"><CategoryTiles categories={index.categories.slice(0, 12)} citySlug={HOME_CITY.slug} pairs={index.pairs} /></div>
-          <p className="mt"><Link href="/business/directory" className="pub-link">Open the business directory <Icon name="arrow" size={16} /></Link></p>
-        </section>
-      )}
     </main>
   );
 }

@@ -2,15 +2,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import Icon from "@/components/Icon";
+import { photoSet, photoUrl } from "@/lib/photo-url";
 import { useSite } from "./BusinessWebsite";
 
 // Business components shared by the four templates. Each template arranges and styles them
 // its own way (website.css); what they show and do is the same everywhere.
 
-// Photos come from the app's own media route, already sized at upload.
-export function Photo({ src, alt = "", eager = false, className, style }) {
+// sizes: how wide the photo is shown, so the browser fetches a copy of that size
+// (lib/photo-url.js) and not the full one.
+export function Photo({ src, alt = "", eager = false, className, style, sizes = "100vw" }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={className} style={style} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />;
+  return <img sizes={sizes} srcSet={photoSet(src)} src={photoUrl(src, 828)} alt={alt} className={className} style={style} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />;
 }
 
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -19,7 +21,7 @@ export const Initials = ({ name, className = "" }) => <span className={`bw-initi
 export function Logo({ className = "" }) {
   const { view } = useSite();
   return view.logo
-    ? <Photo src={view.logo} eager className={`bw-logo ${className}`} />
+    ? <Photo src={view.logo} sizes="42px" eager className={`bw-logo ${className}`} />
     : <Initials name={view.name} className={`bw-logo ${className}`} />;
 }
 
@@ -140,11 +142,14 @@ export function Review({ review, children }) {
 }
 export const ReviewNote = () => <p className="bw-note">Reviews from real visits, chosen by the business and shown with each client&apos;s permission.</p>;
 
-export function PhotoButton({ photo, index, children }) {
+// Two photos on a row on a phone, three or four on a computer, at most 1160 px together.
+const IN_GALLERY = "(max-width: 700px) 50vw, 390px";
+
+export function PhotoButton({ photo, index, children, sizes = IN_GALLERY }) {
   const { view, openPhoto } = useSite();
   return (
     <button type="button" className="bw-photo" onClick={() => openPhoto(index)} aria-label={`Open photo ${index + 1} of ${view.photos.length}${photo.caption ? `: ${photo.caption}` : ""}`}>
-      <Photo src={photo.url} alt={photo.caption || `Work by ${view.name}`} />
+      <Photo src={photo.url} sizes={sizes} alt={photo.caption || `Work by ${view.name}`} />
       {children}
     </button>
   );
@@ -208,7 +213,7 @@ export function Footer() {
     <footer className="bw-footer">
       <div className="bw-wrap">
         <span>{view.name}{view.place && <> · {view.place}</>}</span>
-        <Link href="/business" prefetch={false}>Powered by InnovaCare Business</Link>
+        <Link href="/business" prefetch={false}>Powered by InnovaBook</Link>
       </div>
     </footer>
   );

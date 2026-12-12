@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { cleanHex, defaultConfig, normalizeConfig, parseWebsiteConfig, sameConfig, sectionTitle, SECTION_IDS, TEMPLATE_IDS, TITLE_MAX, withTemplate } from "./website-config.js";
 import { contrast, inkOn, PALETTES, readable, themeVars } from "./website-theme.js";
 import { capabilityProblem, websiteCapabilities } from "./website-capabilities.js";
-import { clockFor, localBusinessLd, openingHours, sectionHasContent, websiteView } from "./website-view.js";
+import { clockFor, localBusinessLd, openingHours, searchDescription, sectionHasContent, websiteView } from "./website-view.js";
+import { photoSet, photoUrl } from "./photo-url.js";
 import { featureForPath } from "./plans.js";
 
 const parse = (extra) => parseWebsiteConfig({ ...defaultConfig(), ...extra });
@@ -130,6 +131,22 @@ describe("website view", () => {
     assert.equal(view.hours.days[0].text, "09:00 – 12:00, 13:30 – 18:00");
     assert.equal(websiteView(records(us), monday).hours.days[0].text, "9:00 AM – 12:00 PM, 1:30 PM – 6:00 PM");
     assert.equal(clockFor("FR")("14:30"), "14:30");
+  });
+  test("the search description uses the tagline and the description, cut at a word", () => {
+    assert.equal(searchDescription({ name: "Acme", tagline: "", description: "" }), "Book with Acme online.");
+    assert.equal(searchDescription({ name: "Acme", tagline: "Cuts", description: "A salon." }), "Cuts. A salon.");
+    const long = searchDescription({ name: "Acme", tagline: "Cuts", description: "gentle braids, ".repeat(30) });
+    assert.ok(long.length > 120 && long.length <= 158, String(long.length));
+    assert.match(long, /(gentle|braids)…$/);
+  });
+  test("photos are asked for at the size shown; other addresses stay as they are", () => {
+    const src = "/api/public/media/biz/b1/public/a.jpg";
+    assert.equal(photoUrl(src, 600), `/_next/image?url=${encodeURIComponent(src)}&w=640&q=75`);
+    assert.match(photoUrl(src, 9999), /w=1920/);
+    assert.match(photoSet(src), /w=640&q=75 640w/);
+    assert.equal(photoUrl("blob:x", 600), "blob:x");
+    assert.equal(photoUrl(null, 600), null);
+    assert.equal(photoSet("data:image/png;base64,x"), undefined);
   });
   test("today follows the business's own time zone and closed dates", () => {
     assert.equal(openingHours(us, monday).days.find((d) => d.today).label, "Monday");

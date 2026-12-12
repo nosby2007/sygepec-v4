@@ -205,7 +205,7 @@ export async function invoicePayLink(session, rawInvoiceId, rawServiceId) {
     metadata: { tenantId: TAX_TENANT, kind: "BUSINESS_INVOICE", invoiceId, ownerUid: session.uid, setAsidePercent: String(percent), serviceId: serviceId || "" },
     payment_intent_data: { description: `${profile?.name || "Invoice"}: ${cleanText(invoice.description, 120)}${vatNote}` },
     success_url: `${SITE}/pay/thanks?session_id={CHECKOUT_SESSION_ID}&acct=${acct}`,
-    cancel_url: `${SITE}/pay/thanks?cancelled=1`,
+    cancel_url: `${SITE}/pay/thanks?cancelled=1${profile?.slug ? `&b=${profile.slug}` : ""}`,
   }, fetch, acct).catch(async (error) => {
     if (lostAccount(error)) {
       await forgetAccount(session.uid, payout);
@@ -230,7 +230,7 @@ export async function confirmInvoicePayment(sessionId, acct) {
   const record = await getDocument(`taxBizPayments/${id}`, token).catch(() => null);
   if (!record || record.stripeAccountId !== acct) return null;
   const profile = await getDocument(`bizProfiles/${record.clientId}`, token).catch(() => null);
-  const result = { business: profile?.name || "the business", amountCents: record.amountCents, currency: record.currency || currencyOf(profile), paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
+  const result = { business: profile?.name || "the business", slug: profile?.slug || null, amountCents: record.amountCents, currency: record.currency || currencyOf(profile), paid: record.status === "PAID", deposit: record.kind === "BOOKING_DEPOSIT" };
   if (result.paid) return result;
   const checkout = await call("GET", `/checkout/sessions/${encodeURIComponent(id)}`, null, fetch, acct).catch(() => null);
   if (!checkout || checkout.payment_status !== "paid" || fromStripeAmount(checkout.amount_total, checkout.currency) !== record.amountCents) return result;

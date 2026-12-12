@@ -1,3 +1,4 @@
+import { photoUrl } from "@/lib/photo-url";
 import Link from "next/link";
 import { getFirebaseSession } from "@/lib/auth";
 import { fillMissingPosition, openBusinesses } from "@/lib/business-booking";
@@ -63,7 +64,7 @@ export default async function Page({ searchParams }) {
                 <Link key={b.businessId} role="listitem" href={`/m/client/business/${b.slug}`} data-biz={b.businessId}>
                   <div className="m-avatar">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {b.logoPath ? <img src={mediaUrl(b.logoPath)} alt="" /> : initials(b.name)}
+                    {b.logoPath ? <img src={photoUrl(mediaUrl(b.logoPath), 128)} alt="" /> : initials(b.name)}
                   </div>
                   <span>{b.name}</span>
                 </Link>

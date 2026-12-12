@@ -2,20 +2,22 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import QrWelcome from "@/components/QrWelcome";
 import BusinessWebsite from "@/components/website/BusinessWebsite";
-import { resolveBusiness } from "@/lib/business-booking";
+import { resolveBusinessWith } from "@/lib/business-booking";
 import { promoKey } from "@/lib/directory-shared";
 import { countView } from "@/lib/directory-views";
 import { publicWebsiteConfig } from "@/lib/website";
 import { loadWebsiteView } from "@/lib/website-data";
-import { localBusinessLd } from "@/lib/website-view";
+import { localBusinessLd, searchDescription } from "@/lib/website-view";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://innovacaresoftware.com";
 
 // One read of the business per request, shared by the metadata and the page.
-// resolveBusiness answers only for published businesses with an active plan.
+// resolveBusinessWith answers only for published businesses with an active plan.
 const load = cache(async (slug) => {
-  const profile = await resolveBusiness(slug);
-  return profile ? { profile, view: await loadWebsiteView(profile) } : null;
+  return resolveBusinessWith(slug, async (profile) => {
+    const [view, config] = await Promise.all([loadWebsiteView(profile), publicWebsiteConfig(profile.businessId)]);
+    return { view, config };
+  });
 });
 
 export async function generateMetadata({ params }) {
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }) {
   if (!business) return { title: "Business not found", robots: { index: false } };
   const { profile, view } = business;
   const title = view.place ? `${profile.name}, ${view.place}` : profile.name;
-  const description = profile.tagline || view.description.slice(0, 155) || `Book with ${profile.name} online.`;
+  const description = searchDescription(view);
   // The cover, or else the newest photo of their work, for link previews. An empty list keeps
   // the tax office's own photo (app/layout.js) off a business's link preview.
   const image = view.cover || view.photos[0]?.url || view.logo;
@@ -45,9 +47,9 @@ export async function generateMetadata({ params }) {
 export default async function BusinessWebsitePage({ params, searchParams }) {
   const business = await load((await params).slug);
   if (!business) notFound();
-  const { profile, view } = business;
+  const { profile, view, config } = business;
   const entryKey = promoKey("business", profile.businessId);
-  const [config] = await Promise.all([publicWebsiteConfig(profile.businessId), countView(entryKey)]);
+  await countView(entryKey);
   // Arrived by scanning the business's QR code: the InnovaBook welcome comes first.
   const fromQr = (await searchParams)?.src === "qr";
   return (

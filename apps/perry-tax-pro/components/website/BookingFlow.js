@@ -130,7 +130,7 @@ export default function BookingFlow({ view, startService = "", startStaff = "", 
               {view.services.map((s) => (
                 <li key={s.id}>
                   <button type="button" aria-pressed={s.id === serviceId} onClick={() => chooseService(s.id)}>
-                    {s.image && <Photo src={s.image} alt="" />}
+                    {s.image && <Photo src={s.image} sizes="68px" alt="" />}
                     <span className="bw-flow-service">
                       <b>{s.name}</b>
                       {s.description && <span className="bw-clamp">{s.description}</span>}

@@ -17,7 +17,7 @@ function Hero() {
             <HeroActions book="Book me in" services="What we do" />
             <TodayHours />
           </div>
-          <div className={`bw-collage n${photos.length}`}>{photos.length ? photos.map((src) => <Photo key={src} src={src} eager />) : <Initials name={view.name} />}</div>
+          <div className={`bw-collage n${photos.length}`}>{photos.length ? photos.map((src) => <Photo key={src} src={src} sizes="(max-width: 860px) 100vw, 580px" eager />) : <Initials name={view.name} />}</div>
         </div>
       </div>
     </section>
@@ -33,7 +33,7 @@ function Services({ section }) {
         <ul className="bw-deck" tabIndex={0} aria-label="Services, scroll sideways">
           {view.services.map((s) => (
             <li key={s.id}>
-              {s.image && <Photo src={s.image} />}
+              {s.image && <Photo src={s.image} sizes="(max-width: 700px) 100vw, 390px" />}
               <h3>{s.name}</h3>
               {s.description && <p className="bw-clamp">{s.description}</p>}
               <p className="bw-price"><b>{s.price}</b><span>{duration(s.durationMinutes)}</span></p>

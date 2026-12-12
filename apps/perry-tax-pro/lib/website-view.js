@@ -40,7 +40,7 @@ export function openingHours(profile, now = new Date()) {
 const host = (url) => new URL(url).hostname.replace(/^www\./, "");
 
 // Only public fields leave here: this object is sent to every visitor's browser.
-export function websiteView({ profile, services, staff, reviews, photos }, now = new Date()) {
+export function websiteView({ profile, services = [], staff = [], reviews = [], photos = [] }, now = new Date()) {
   const address = addressLine(profile);
   // Outside the US the country alone is not an address worth a map link.
   const placed = Boolean(profile.address || profile.city);
@@ -86,6 +86,14 @@ export function sectionHasContent(id, view) {
 
 const DAY_URL = { 0: "Sunday", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday" };
 
+// For search results: the tagline, then the description, cut at a word near 155 characters.
+export function searchDescription(view) {
+  const text = [view.tagline && (/[.!?]$/.test(view.tagline) ? view.tagline : `${view.tagline}.`), view.description].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  if (!text) return `Book with ${view.name} online.`;
+  if (text.length <= 158) return text;
+  return `${text.slice(0, 156).replace(/\s+\S*$/, "").replace(/[,;:.\s]+$/, "")}…`;
+}
+
 // schema.org LocalBusiness, only from what the owner entered. No rating: search engines do not
 // accept ratings a business chose itself, and the featured reviews are a selection.
 export function localBusinessLd(profile, view, site) {
@@ -106,7 +114,7 @@ export function localBusinessLd(profile, view, site) {
     ...(images.length ? { image: images } : {}),
     ...(profile.phone ? { telephone: profile.phone } : {}),
     ...(profile.email ? { email: profile.email } : {}),
-    ...(view.address ? { address: { "@type": "PostalAddress", ...(profile.address ? { streetAddress: profile.address } : {}), ...(profile.city ? { addressLocality: profile.city } : {}), ...(region ? { addressRegion: region } : {}), ...(profile.zip ? { postalCode: profile.zip } : {}), addressCountry: countryInfo(profile).code } } : {}),
+    ...(view.address ? { address: { "@type": "PostalAddress", ...(profile.address ? { streetAddress: profile.address } : {}), ...(profile.city ? { addressLocality: displayCity(profile.city) } : {}), ...(region ? { addressRegion: region } : {}), ...(profile.zip ? { postalCode: profile.zip } : {}), addressCountry: countryInfo(profile).code } } : {}),
     ...(hours.length ? { openingHoursSpecification: hours } : {}),
     ...(view.services.length ? {
       currenciesAccepted: view.currency,

@@ -67,7 +67,8 @@ export function ehrProducts() {
   ];
 }
 
-// Shortcuts on the service search. Each one runs a search for its word.
+// Shortcuts on the service search. Each one runs a search for its word and shows only when
+// that search finds a business (usefulShortcuts in lib/client-app.js).
 export const SERVICE_CATEGORIES = [
   { q: "travel", label: "Travel", icon: "send" },
   { q: "braids", label: "Braids & hair", icon: "sparkle" },
@@ -79,6 +80,12 @@ export const SERVICE_CATEGORIES = [
   { q: "tutoring", label: "Tutoring", icon: "book" },
   { q: "photography", label: "Photography", icon: "camera" },
   { q: "auto", label: "Auto repair", icon: "car" },
+  { q: "barber", label: "Barbers", icon: "user" },
+  { q: "nails", label: "Nails", icon: "sparkle" },
+  { q: "massage", label: "Massage & spa", icon: "heart" },
+  { q: "makeup", label: "Makeup", icon: "sparkle" },
+  { q: "fitness", label: "Fitness", icon: "target" },
+  { q: "food", label: "Food & catering", icon: "store" },
 ];
 
 // The contact topic for a link's ?about= value, so each message says what it is about.

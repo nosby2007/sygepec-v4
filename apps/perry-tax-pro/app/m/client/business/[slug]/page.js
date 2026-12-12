@@ -1,3 +1,4 @@
+import { photoUrl } from "@/lib/photo-url";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Icon from "@/components/Icon";
@@ -38,7 +39,7 @@ export default async function Page({ params }) {
     <main className="m-main m-flush" style={{ paddingTop: 0 }}>
       <SafetyStyle />
       <BlockedCover businessId={profile.businessId} name={profile.name} />
-      <div className="m-cover" style={profile.coverPath ? { backgroundImage: `url(${mediaUrl(profile.coverPath)})` } : undefined}>
+      <div className="m-cover" style={profile.coverPath ? { backgroundImage: `url("${photoUrl(mediaUrl(profile.coverPath), 1080)}")` } : undefined}>
         <div className="m-cover-tools">
           <Link href="/m/client" aria-label="Back"><Icon name="back" size={20} /></Link>
           <ShareIcon title={profile.name} path={`/business/${profile.slug}`} />
@@ -47,7 +48,7 @@ export default async function Page({ params }) {
         </div>
       </div>
       <div className="m-profile-card">
-        <div className="m-profile-logo" style={profile.logoPath ? { backgroundImage: `url(${mediaUrl(profile.logoPath)})` } : undefined}>{profile.logoPath ? "" : initials(profile.name)}</div>
+        <div className="m-profile-logo" style={profile.logoPath ? { backgroundImage: `url("${photoUrl(mediaUrl(profile.logoPath), 256)}")` } : undefined}>{profile.logoPath ? "" : initials(profile.name)}</div>
         {rating && <span className="m-rating"><Icon name="star" size={16} /> {rating.toFixed(1)}</span>}
         <h1>{profile.name}</h1>
         {profile.tagline && <p className="m-sub" style={{ margin: "-6px 0 14px" }}>{profile.tagline}</p>}
@@ -86,7 +87,7 @@ export default async function Page({ params }) {
             <div className="m-photos">
               {photos.slice(0, 18).map((p) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <div key={p.id} className="m-photo"><img src={mediaUrl(p.path)} alt={p.caption || `Work by ${profile.name}`} loading="lazy" /></div>
+                <div key={p.id} className="m-photo"><img src={photoUrl(mediaUrl(p.path), 640)} alt={p.caption || `Work by ${profile.name}`} loading="lazy" /></div>
               ))}
             </div>
           </>
