@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import BusinessWebsite from "@/components/website/BusinessWebsite";
 import { BUTTONS, cleanHex, defaultConfig, FONTS, NAVS, sameConfig, SECTIONS, TEMPLATES, TEMPLATE_IDS, TITLE_MAX, withTemplate } from "@/lib/website-config";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { adjustedForText, PALETTES, themeVars } from "@/lib/website-theme";
 import { sectionHasContent } from "@/lib/website-view";
 import PreviewFrame, { DEVICES } from "./PreviewFrame";
@@ -50,21 +51,14 @@ export default function WebsiteStudio({ initial, view, isPublic, url, path }) {
   };
   const setTheme = (key, value) => change({ ...config, theme: { ...config.theme, [key]: value } });
 
-  const save = useCallback(() => {
-    running.current ||= (async () => {
-      try {
-        while (!sameConfig(latest.current, server.current.draft)) {
-          const sent = latest.current;
-          const saved = await call("PUT", { config: sent, version: server.current.version });
-          server.current = { version: saved.version, draft: sent };
-          setWebsite(saved);
-        }
-      } finally {
-        running.current = null;
-      }
-    })();
-    return running.current;
-  }, []);
+  const save = useCallback(() => oneAtATime(running, async () => {
+    while (!sameConfig(latest.current, server.current.draft)) {
+      const sent = latest.current;
+      const saved = await call("PUT", { config: sent, version: server.current.version });
+      server.current = { version: saved.version, draft: sent };
+      setWebsite(saved);
+    }
+  }), []);
 
   // Drafts save themselves shortly after the last change.
   useEffect(() => {
