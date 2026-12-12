@@ -5,7 +5,7 @@ import { mutationGuard, privateHeaders } from "@/lib/security";
 
 // The Explore list for the country and position the browser keeps. Open to everyone, like
 // the page. POST, so the position stays out of addresses and access logs; it is not stored.
-// body: { country?, near?: { lat, lng }, q? }
+// body: { country?, near?: { lat, lng }, q?, languages? } (languages: Hosting drops Accept-Language)
 export async function POST(req) {
   const blocked = mutationGuard(req);
   if (blocked) return blocked;
@@ -15,7 +15,7 @@ export async function POST(req) {
       country: String(input.country || "").slice(0, 3),
       near: input.near ? cleanPoint(input.near) : null,
       q: String(input.q || "").trim().slice(0, 60),
-      languages: req.headers.get("accept-language"),
+      languages: String(input.languages || "").slice(0, 200) || req.headers.get("accept-language"),
     });
     return Response.json(list, { headers: privateHeaders });
   } catch {
