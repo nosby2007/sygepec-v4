@@ -376,6 +376,10 @@
 .bw-booking .choice { border-color: color-mix(in srgb, var(--bw-muted) 45%, transparent); }
 .bw-booking .choice:hover, .bw-booking .choice.active { border-color: var(--bw-primary-text); }
 .bw-booking .choice.active { background: color-mix(in srgb, var(--bw-primary) 14%, var(--bw-bg)); box-shadow: 0 0 0 1px var(--bw-primary-text); }
+.bw-booking .glow-border { padding: clamp(20px, 4cqw, 40px) !important; }
+.bw-booking .glow-border::before { display: none; }
+.bw-booking .check-anim { color: var(--bw-primary-text); background: color-mix(in srgb, var(--bw-primary) 18%, transparent); }
+.bw-booking .alert-info { background: var(--bw-bg); border-color: var(--bw-line); color: inherit; }
 .bw-booking .btn { border-radius: var(--bw-btn-radius); }
 .bw-booking .btn-primary { background: var(--bw-primary); color: var(--bw-on-primary); box-shadow: none; }
 .bw-booking a { text-decoration: underline; text-underline-offset: 3px; }
