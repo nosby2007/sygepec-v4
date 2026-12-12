@@ -62,6 +62,7 @@ export function websiteView({ profile, services, staff, reviews, photos }, now =
     website: website ? { url: website, host: host(website) } : null,
     hours: openingHours(profile, now),
     currency,
+    hour12: TWELVE_HOUR.has(countryOf(profile)),
     autoConfirm: profile.autoConfirm === true,
     bookable: profile.publicBooking === true && services.length > 0,
     bookHref: `/business/${profile.slug}/book`,

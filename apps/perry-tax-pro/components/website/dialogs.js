@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
-import PublicBookingForm from "@/components/PublicBookingForm";
 import { useSite } from "./BusinessWebsite";
+import BookingFlow from "./BookingFlow";
 import Dialog from "./Dialog";
 import { Book, duration, Initials, MainAction, NavLinks, Photo } from "./parts";
 
@@ -108,34 +108,15 @@ export function MenuDialog() {
   );
 }
 
-// The same booking form, availability and booking API as the booking page. In the Studio's
-// preview nothing is loaded or booked.
+// Booking in steps, with the same availability and booking API as the booking page. Opened
+// from a service or a person, it starts at the calendar or at that person's services.
 export function BookingDialog({ serviceId, staffId }) {
   const { view, close, preview } = useSite();
   const staff = view.team.find((p) => p.id === staffId);
-  const first = view.services.find((s) => s.id === serviceId) || view.services.find((s) => !staff?.serviceIds.length || staff.serviceIds.includes(s.id)) || view.services[0];
+  const service = view.services.find((s) => s.id === serviceId);
   return (
     <Dialog label={`Book with ${view.name}`} kind="booking" full guard onClose={close}>
-      <h2>Book with {view.name}</h2>
-      <p>{view.autoConfirm ? "Bookings are confirmed right away." : "Your request goes to the business, who will confirm it."}</p>
-      {preview ? (
-        <div className="bw-preview-note">
-          <b>{first.name} · {first.price} · {duration(first.durationMinutes)}</b>
-          <p>Visitors pick a service, a person and a time here, from your real calendar. The preview does not book anything.</p>
-        </div>
-      ) : (
-        <div className="bw-booking">
-          <PublicBookingForm
-            slug={view.slug}
-            business={{ name: view.name, autoConfirm: view.autoConfirm, phone: view.phone, currency: view.currency }}
-            services={view.services}
-            staff={view.team}
-            preselect={first.id}
-            preselectStaff={staff?.id}
-          />
-          <p className="bw-note"><a href={`${view.bookHref}?service=${encodeURIComponent(first.id)}`}>Open the booking page instead</a></p>
-        </div>
-      )}
+      <BookingFlow view={view} startService={service?.id} startStaff={staff?.id} preview={preview} />
     </Dialog>
   );
 }

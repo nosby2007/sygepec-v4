@@ -68,8 +68,11 @@ Studio tells the owner when that happens.
 container, so a 390 px frame shows the phone layout. An iframe was not possible: our pages refuse to be framed
 (`frame-ancestors 'none'`), and that protection stays.
 
-**Booking.** The booking dialog is the existing form (`components/PublicBookingForm.js`, moved and shared)
-with the existing availability and booking routes. The separate `/book` page stays.
+**Booking.** The booking window (`components/website/BookingFlow.js`) has four steps: service, day and time
+(month calendar), details, review. The steps, colors, fonts and corners follow the template, and a summary
+shows the price, and the deposit if any, from start to end. It uses the existing availability and booking
+routes (`components/booking-client.js`). In the Studio it shows sample times and books nothing. The
+separate `/book` page keeps its own form.
 
 **Dialogs.** Native `<dialog>`: focus stays inside and returns to the button, Escape and the Back button
 close it, phones get a bottom sheet or a full screen that respects the notch, and reduced motion is honored.
@@ -93,7 +96,7 @@ through `next/font`, which downloads them at build time and serves them from our
 
 - `app/(site)/business/[slug]/page.js`: replaced by the new page in `app/(bizsite)`, which has no InnovaCare header.
 - `components/PublicGallery.js` and its styles: removed, the new gallery replaces them.
-- `components/PublicBookingForm.js`: moved; can now start with a chosen team member.
+- `components/PublicBookingForm.js`: moved; its two requests are shared with the booking window.
 - `components/DirectoryTrack.js`: its counting function is shared, so the same events are counted.
 - `app/portal/layout.js`, `app/m/business/settings/page.js`, `lib/tours.js`: one entry each.
 - `lib/plans.js`, `lib/audit.js`, `lib/account-deletion.js`: the new paths, the publish event, and deletion of
@@ -106,7 +109,7 @@ Run on this branch after merging master, on Windows with the Firebase emulators:
 | Check | Result |
 | --- | --- |
 | `npm run build` | passes |
-| `npm test` | 420 of 420 pass |
+| `npm test` | 425 of 425 pass |
 | `npm run test:rules` | 57 of 57 pass |
 | `npm run test:integration` | 73 of 73, then the 11 new website tests of 11 |
 | `npx eslint .` | 7 problems, the same 7 as on master before this work, none in new files |
@@ -131,7 +134,7 @@ passed on the next runs without any change; it is a timing issue that predates t
 - The interface words on the website ("Book now", "Opening hours") are in English everywhere. Owners can
   rename section titles.
 - Opening hours follow the country's habit (12 or 24 hours), but the existing time picker in the booking form
-  always uses AM and PM.
+  still uses AM and PM on the separate `/book` page.
 - Photos are served as uploaded (up to 2 MB each). Pages with many photos would load faster with resized
   copies.
 - Team members have no photo in the existing data, so initials are shown.
