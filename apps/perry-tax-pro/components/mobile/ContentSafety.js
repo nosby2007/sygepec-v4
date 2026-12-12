@@ -1,8 +1,14 @@
 "use client";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
-import Sheet from "@/components/mobile/Sheet";
+import BaseSheet from "@/components/mobile/Sheet";
+
+// The buttons sit in the business cover, whose entrance animation (a transform) would trap
+// a position:fixed sheet inside it, and whose ".m-cover-tools > *" button styles would
+// apply to it: render the sheet at the end of <body> instead.
+const Sheet = (props) => createPortal(<BaseSheet {...props} />, document.body);
 import { api, tap } from "@/components/mobile/native";
 import { BLOCK_COOKIE, HIDE_COOKIE, REPORT_REASONS, toggleId } from "@/lib/content-safety";
 
